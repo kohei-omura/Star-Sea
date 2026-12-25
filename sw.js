@@ -8,7 +8,7 @@ self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Prom
 // 保存済みをすぐ返す。古い版と新しい版が混ざらないよう、更新は VER 単位でまとめて行う
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  // assets/ は使ったときに保存する（最初に全部は読み込まない）
-  if (u.pathname.includes('/assets/')) return e.respondWith(caches.open(ART).then(c => c.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request).then(r => { if (r.status === 200) c.put(e.request, r.clone()).catch(() => { }); return r; }))).catch(() => fetch(e.request)));
+  // assets/ は使ったときに保存する（最初に全部は読み込まない）。古い画像を新しい保存場所へ写さないよう、必ず取り直して確かめる
+  if (u.pathname.includes('/assets/')) return e.respondWith(caches.open(ART).then(c => c.match(e.request, { ignoreSearch: true }).then(r => r || fetch(new Request(e.request.url, { cache: 'no-cache' })).then(r => { if (r.status === 200) c.put(e.request, r.clone()).catch(() => { }); return r; }))).catch(() => fetch(e.request)));
   e.respondWith(caches.open(VER).then(c => c.match(e.request, { ignoreSearch: true })).then(r => r || fetch(e.request).catch(() => e.request.mode === 'navigate' ? caches.match('index.html') : Response.error())));
 });
