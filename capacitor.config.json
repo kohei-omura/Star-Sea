@@ -1,0 +1,6 @@
+{
+  "appId": "com.example.astralorder",
+  "appName": "ASTRAL ORDER",
+  "webDir": "www",
+  "ios": { "contentInset": "never", "backgroundColor": "#0b0d2cff" }
+}
