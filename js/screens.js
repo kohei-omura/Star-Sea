@@ -8,7 +8,7 @@ import { CUR } from './icons.js';
 import { startBattle } from './battleui.js';
 import { startMarch } from './march.js';
 import { startTrain } from './train.js';
-import { playStory } from './adv.js';
+import { playStory } from './talk.js';
 import { BEFORE, AFTER, STORY } from './story.js';
 const S = st.S; let tab = 'home', chap = -1, slot = 0, filt = 'all', bub = 0;
 const team = () => S.team.map(charById), power = (ids = S.team) => ids.reduce((a, i) => a + statsOf(charById(i), S.own[i]).pow, 0);

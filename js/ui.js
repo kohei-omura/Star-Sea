@@ -8,6 +8,8 @@ export const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document)
 export const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
 export const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+// 広告ブロックなどに隠されて、出ているはずの画面が見えていないか
+export const hidden = (e) => { const c = getComputedStyle(e); return c.display === 'none' || c.visibility === 'hidden' || !e.offsetHeight; };
 export const fmt = (n) => Math.round(n).toLocaleString('ja-JP');
 export const short = (n) => n >= 1e8 ? (n / 1e8).toFixed(1) + '億' : n >= 1e5 ? (n / 1e4).toFixed(n >= 1e6 ? 0 : 1) + '万' : fmt(n);
 export const vib = (p) => { if (S.set?.vib) { try { window.Capacitor?.Plugins?.Haptics ? window.Capacitor.Plugins.Haptics.impact({ style: Array.isArray(p) || p > 25 ? 'HEAVY' : p > 12 ? 'MEDIUM' : 'LIGHT' }) : navigator.vibrate?.(p); } catch { } } };
