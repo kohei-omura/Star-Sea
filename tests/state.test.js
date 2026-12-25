@@ -20,6 +20,6 @@ test('全キャラに声・声の表記・絵がそろっている', async () =>
 });
 test('引き継ぎコード：短いコード・貼り付けの乱れ・途中切れ', async () => {
   for (let i = 0; i < 40; i++) S.own[i] = { lv: 50, lb: 3, tr: 5, bond: 9, bx: 0 }; S.name = 'テスト'; S.gem = 2468; const old = st.exportCode(), c = await st.exportShort(); assert.ok(c.startsWith('ASTRAL4:') && c.length < old.length / 2, String(c.length));
-  for (const x of [c, old, 'コード: ' + c + ' です', c.replace(':', '：'), c.replace(/(.{50})/g, '$1\n'), c.replace(/(.{40})/g, '$1 '), old.replace(/(.{60})/g, '$1\r\n')]) { S.gem = 1; assert.equal(await st.importAny(x), '', x.slice(0, 30)); assert.equal(S.gem, 2468); }
+  for (const x of [c, old, 'コード: ' + c + ' です', c.replace(':', '：'), c.replace('ASTRAL', 'astral'), c.replace('ASTRAL4', 'Astral 4'), old.replace('ASTRAL', 'astral'), c.replace(/(.{50})/g, '$1\n'), c.replace(/(.{40})/g, '$1 '), old.replace(/(.{60})/g, '$1\r\n')]) { S.gem = 1; assert.equal(await st.importAny(x), '', x.slice(0, 30)); assert.equal(S.gem, 2468); }
   S.gem = 7; assert.equal(await st.importAny(c.slice(0, c.length - 30)), 'cut'); assert.equal(await st.importAny(old.slice(0, old.length - 30)), 'cut'); assert.equal(await st.importAny('hello'), 'head'); assert.equal(await st.importAny(''), 'empty'); assert.equal(S.gem, 7);
 });
