@@ -193,13 +193,13 @@ const CMAP = new Map(CHARS.map(x => [x.id, x]));
 export const charById = (id) => CMAP.get(+id);
 
 export const ROLE = { atk: '攻撃', heal: '回復', tank: '防御', sup: '支援' };
-const BASE = { 5: { hp: 420, atk: 118, rcv: 62 }, 4: { hp: 340, atk: 94, rcv: 50 }, 3: { hp: 270, atk: 74, rcv: 40 } };
+const BASE = { lim: { hp: 450, atk: 125, rcv: 66 }, 5: { hp: 420, atk: 118, rcv: 62 }, 4: { hp: 340, atk: 94, rcv: 50 }, 3: { hp: 270, atk: 74, rcv: 40 } };
 const RMOD = { atk: [.92, 1.18, .7], heal: [1, .9, 1.6], tank: [1.4, .86, .9], sup: [1.05, 1, 1.1] };
 export const LV_CAP = (lb) => 50 + lb * 6;           // 限界突破 0〜5 → Lv50〜80
 export function statsOf(ch, own) {
   const lv = own?.lv || 1, lb = own?.lb || 0, tr = own?.tr || 0, bond = own?.bond || 0;
   const k = (1 + (lv - 1) * .085) * (1 + lb * .06) * (1 + tr * .01) * (1 + bond * .01);
-  const b = BASE[ch.r], m = RMOD[ch.role];
+  const b = BASE[ch.lim ? 'lim' : ch.r], m = RMOD[ch.role];
   const hp = Math.round(b.hp * m[0] * k), atk = Math.round(b.atk * m[1] * k), rcv = Math.round(b.rcv * m[2] * k);
   return { hp, atk, rcv, pow: Math.round(hp / 4 + atk * 2 + rcv * 1.5) };
 }
