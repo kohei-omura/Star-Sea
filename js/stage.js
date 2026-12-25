@@ -1,6 +1,7 @@
 // 描画エンジン：空・海・小物・粒子・カメラ・演出・立ち絵書き出しを一つのレンダラーで行う。
 import * as T from './vendor/three.js';
 import { ATTR, charById } from './data.js';
+import { loadAvatar, avatarReady, castShadow } from './avatar.js';
 import { buildChar, buildEnemy, animChar, animEnemy, act, move as moveChar, bladePos, paint, xf, lathe, sph, lock, Rig, V, mix } from './models.js';
 import { toonUniforms } from './toon.js';
 import { Trail } from './motion.js';
@@ -112,16 +113,25 @@ export function setEnv(k) {
   sea.material.uniforms.c.value.set(e.sea); sea.material.uniforms.g.value.set(e.pc); stars.material.uniforms.k.value = e.star; parts.material.uniforms.c.value.set(e.pc); parts.material.uniforms.k.value = { mote: 0, petal: 1, ember: 2, bubble: 3, spark: 4 }[e.p]; parts.material.blending = e.p === 'petal' || e.p === 'bubble' ? T.NormalBlending : T.AdditiveBlending; parts.material.needsUpdate = true;
   bodySp.visible = e.body !== 'none'; if (bodySp.visible) bodySp.material.map = { moon: TX.moon, ring: TX.ringp, eclipse: TX.eclipse }[e.body]; const tu = toonUniforms; tu.uRim.value.set(e.rim); tu.uShade.value.set(e.shade); buildProps(e);
 }
-export function setView(v, now) { Object.assign(view, v); if (now) Object.assign(cur, view); }
-export function clearModel(hide) { endStrike(); trail?.clear(); if (model) { model.dispose(); model = null; } if (hide && !failed) plat.root.visible = circle.visible = false; }
-export function showChar(id, o = {}) { if (failed) return null; if (o.keep && model && modelType === 'c' + id) return model; clearModel(); model = buildChar(charById(id)); modelType = 'c' + id; model.isChar = true; scene.add(model.root); yaw = o.yaw || 0; yawV = 0; if (o.sil) model.sil(1); if (o.pop) model.pop = 0; plat.root.visible = circle.visible = o.plat !== false; return model; }
+export function setView(v, now) { view.hu = null; Object.assign(view, v); if (now) { const { hu, ...q } = view; Object.assign(cur, q, hu || {}); } }
+export function clearModel(hide) { pend = null; endStrike(); trail?.clear(); if (model) { model.dispose(); model = null; } modelType = ''; if (hide && !failed) plat.root.visible = circle.visible = false; }
+// 高頭身キャラは部品の読み込みを待ってから入れ替える。待つ間の指示（動き・影絵など）は ops にためる
+let pend = null;
+export function showChar(id, o = {}) {
+  if (failed) return null; const ch = charById(id), key = 'c' + id; if (o.keep && (pend ? pend.key === key : model && modelType === key)) return model;
+  const put = (ops) => { clearModel(); model = buildChar(ch); modelType = key; model.isChar = true; scene.add(model.root); yaw = o.yaw || 0; yawV = 0; if (o.sil) model.sil(1); if (o.pop) model.pop = 0; model.talk = () => talkLv(); plat.root.visible = circle.visible = o.plat !== false; ops?.forEach(f => f(model)); return model; };
+  if (!ch.av || avatarReady(ch.av)) return put(); const me = pend = { key, ops: [] }; if (model && !model.isChar) { clearModel(); pend = me; } loadAvatar(ch.av).then(() => { if (pend === me) put(me.ops); }).catch(e => { if (pend === me) pend = null; console.warn('キャラの読み込みに失敗', e?.message || e); }); return null;
+}
+export const preload = (ids) => failed ? Promise.resolve() : Promise.all(ids.map(charById).filter(c => c?.av).map(c => loadAvatar(c.av))).catch(() => { });
+let talkLv = () => 0; export const setTalk = (f) => { talkLv = f; };
+const cmd = (f) => { if (pend) pend.ops.push(f); else if (model?.isChar) f(model); };
 export function showEnemy(kind, at, big) { if (failed) return null; clearModel(); model = buildEnemy(kind, at, big); modelType = 'e'; model.isChar = false; scene.add(model.root); yaw = 0; plat.root.visible = circle.visible = false; return model; }
 export const getModel = () => model;
 export const look = (a) => { yaw = a; yawV = 0; drag = { x: 0, m: 9 }; };
-export const play = (n, d) => model?.isChar && act(model, n, d);
-export const setMood = (m) => { if (model?.isChar) model.st.mood = m; };
+export const play = (n, d) => cmd(m => act(m, n, d));
+export const setMood = (m) => cmd(r => { r.st.mood = m; });
 export const onTap = (f) => { tapCb = f; };
-export const setSil = (v) => model?.sil(v);
+export const setSil = (v) => cmd(m => m.sil(v));
 export const enemyHit = (big) => { if (model && !model.isChar) { model.st.hit = 1; hitstop(big ? .085 : .04); } };
 export const move = (v) => moveChar(model, v);
 // ヒットストップ：当たった瞬間だけ、ほぼ止める（重ねても延びすぎない）
@@ -129,9 +139,16 @@ export const hitstop = (s = .06, k = .04) => { if (!reduce) { stopT = Math.min(.
 // 視野角をはじく（正=広がって引く、負=絞って寄る）。z は前後の寄り、b は放射ブラー
 export const kick = (f = 6, z = 0, b = 0) => { if (reduce) return; lens.v += f * 11; lens.dv += z * 11; blur = Math.max(blur, b); };
 export const setFine = (v) => { if (v && !fine) low = false; fine = v; if (R) try { setPost(v && !low); } catch { low = true; } };
-// 技のとき、敵の手前に仲間が飛び込んで一撃を放つ
-export function strike(id, color, n = 'attack') { if (failed || reduce) return () => { }; endStrike(); const m = buildChar(charById(id)); m.t = 0; m.d = 1.05; m.c = color; m.root.position.set(-.55, .1, 2.0); m.root.rotation.y = Math.PI - .55; m.root.scale.setScalar(.62); ready = m; return () => { if (m.gone) return; ready = null; act(m, n, .82); scene.add(m.root); actor = m; trail.clear(); trail.m.material.uniforms.c.value.set(color); kick(-5, .05); }; }
-export const endStrike = () => { for (const m of new Set([actor, ready])) if (m) { m.gone = 1; m.dispose(); trail.clear(); } actor = ready = null; };
+// 技のとき、敵の手前に仲間が飛び込んで一撃を放つ。体は戦闘の始めに作っておき、使い回す
+const band = new Map();
+export function prepare(ids) { release(); if (failed || reduce) return; const L = ids.slice(), tag = band.tag = {}; preload(ids).then(function next() { if (band.tag !== tag) return; const id = L.shift(); if (id == null) return; fighter(id); setTimeout(next, 60); }); }
+export function release() { band.tag = null; endStrike(); band.forEach(m => m.dispose()); band.clear(); }
+function fighter(id) { let m = band.get(id); if (!m) { const c = charById(id); if (c.av && !avatarReady(c.av)) return null; m = buildChar(c); m.bow = c.av?.d?.some(([n, o]) => n === 'weapon' && /bow|gun/.test(o?.kind || '')); band.set(id, m); } return m; }
+export function strike(id, color, n = 'attack') {
+  if (failed || reduce) return () => { }; endStrike(); const m = fighter(id); if (!m) return () => { }; if (n === 'attack' && m.bow) n = 'shoot'; const sc = m.kind === 'human' ? .7 : .62; m.t = 0; m.hit = 0; m.d = 1.05; m.c = color; m.sc = sc; m.root.position.set(-.55, .1, 2.0); m.root.rotation.y = Math.PI - .55; m.root.scale.setScalar(sc); m.talk = () => talkLv(); ready = m;
+  return () => { if (ready !== m) return; ready = null; act(m, n, .82); scene.add(m.root); actor = m; trail.clear(); trail.m.material.uniforms.c.value.set(color); kick(-5, .05); };
+}
+export const endStrike = () => { for (const m of [actor, ready]) if (m) { scene.remove(m.root); trail.clear(); } actor = ready = null; };
 export const enemyAttack = () => { if (model && !model.isChar) { model.st.atk = 1; kick(4, .02, .05); } };
 export const enemyDie = () => { if (model && !model.isChar) { model.st.die = .001; hitstop(.1); kick(-4, .05); } };
 export const setCircle = (c) => { if (!failed) circle.material.color.set(c); };
@@ -146,7 +163,7 @@ function loop(now) {
 }
 const TA = V(), TB = V();
 export function step(dt) {
-  if (failed) return; const rd = dt; if (stopT > 0) { stopT -= dt; dt *= stopK; } time += dt; const k = 1 - Math.exp(-dt * 5); for (const n in view) cur[n] += (view[n] - cur[n]) * k; shake = Math.max(0, shake - dt * .6); punch = Math.max(0, punch - dt * 1.6);
+  if (failed) return; const rd = dt; if (stopT > 0) { stopT -= dt; dt *= stopK; } time += dt; const k = 1 - Math.exp(-dt * 5); { const hu = (pend ? 1 : model?.kind === 'human') && view.hu; for (const n of ['x', 'y', 'h', 'yaw', 'pitch']) if (view[n] != null) cur[n] += ((hu && hu[n] != null ? hu[n] : view[n]) - cur[n]) * k; } shake = Math.max(0, shake - dt * .6); punch = Math.max(0, punch - dt * 1.6);
   { const w = 9.5; lens.v += (-w * w * lens.f - 2 * w * .72 * lens.v) * rd; lens.f += lens.v * rd; lens.dv += (-w * w * lens.d - 2 * w * .72 * lens.dv) * rd; lens.d += lens.dv * rd; blur *= Math.exp(-rd * 7); }
   const sp = model?.mo?.speed || 0; cam.fov = Math.max(18, Math.min(46, FOV + lens.f + Math.max(0, sp - 1) * 3.5)); toonUniforms.uLine.value = 1.7 * 2 * Math.tan(cam.fov * Math.PI / 360) / H;
   const d = 2.2 / (cur.h * 2 * Math.tan(FOV * Math.PI / 360)) * (1 - punch * .1 - lens.d), fy = 1.05, sh = shake; cam.position.set(Math.sin(cur.yaw) * d + (Math.random() - .5) * sh, fy + Math.sin(cur.pitch) * d + (Math.random() - .5) * sh, Math.cos(cur.yaw) * d); cam.lookAt(0, fy, 0); cam.setViewOffset(W, H, -cur.x * W, (.5 - cur.y) * H, W, H); cam.updateMatrixWorld();
@@ -156,30 +173,34 @@ export function step(dt) {
   if (model) { if (model.isChar) { model.ground = plat.root.visible ? localGround(yaw) : null; if (!drag) { yaw += yawV; yawV *= .94; yaw += (Math.round(yaw / TAU) * TAU - yaw) * Math.min(1, dt * .55); } animChar(model, time, dt); model.root.rotation.y = yaw; if (model.pop != null && model.pop < 1) { model.pop = Math.min(1, model.pop + dt * 2.4); const q = model.pop, e = 1 + 2.2 * Math.pow(q - 1, 3) + 1.2 * Math.pow(q - 1, 2); model.root.scale.setScalar(Math.max(.01, e)); } } else animEnemy(model, time, dt); }
   for (let i = 0; i < PN; i++) { if (pd.l[i] > 0) { pd.l[i] -= dt; const q = Math.max(0, pd.l[i] / pd.L[i]); pd.v[i * 3 + 1] -= pd.g[i] * dt; pd.p[i * 3] += pd.v[i * 3] * dt; pd.p[i * 3 + 1] += pd.v[i * 3 + 1] * dt; pd.p[i * 3 + 2] += pd.v[i * 3 + 2] * dt; pd.a[i] = Math.min(1, q * 1.6); pd.s[i] = pd.z[i] * (.4 + q * .6); } else pd.a[i] = pd.s[i] = 0; } for (const a of ['position', 'color', 'sz', 'al']) PT.geometry.attributes[a].needsUpdate = true;
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; const q = f.t / f.d; if (q >= 1) { fx.splice(i, 1); f.up(1, dt); f.end(); } else f.up(q, dt); }
-  let tr = null; if (actor) { const a = actor; a.t += dt / a.d; const k = a.t, i = 1 - Math.pow(1 - Math.min(1, k / .24), 3), o = Math.max(0, (k - .74) / .26); animChar(a, time, dt); a.root.position.set(-1.5 + i * .98 - o * o * 1.6, .06 + Math.sin(Math.min(1, k / .3) * Math.PI) * .14, 2.35 - i * .5); a.root.scale.setScalar(.62 * (1 - o * o * .3)); tr = a; if (k > .3 && !a.hit) { a.hit = 1; kick(9, -.02, .09); } if (k >= 1) endStrike(); } else if (model?.mo) tr = model;
+  let tr = null; if (actor) { const a = actor; a.t += dt / a.d; const k = a.t, i = 1 - Math.pow(1 - Math.min(1, k / .24), 3), o = Math.max(0, (k - .74) / .26); animChar(a, time, dt); a.root.position.set(-1.5 + i * .98 - o * o * 1.6, .06 + Math.sin(Math.min(1, k / .3) * Math.PI) * .14, 2.35 - i * .5); a.root.scale.setScalar(a.sc * (1 - o * o * .3)); tr = a; if (k > .3 && !a.hit) { a.hit = 1; kick(9, -.02, .09); } if (k >= 1) endStrike(); } else if (model?.mo) tr = model;
   if (tr) { const k = bladePos(tr, TA, TB); trail.add(TA, TB, k, dt); } else if (trail.m.visible) trail.clear();
-  frameCb?.(dt); const pr = R.getPixelRatio(); renderPost(scene, cam, Math.round(W * pr), Math.round(H * pr), { rad: Math.min(.16, blur), cx: .5 + cur.x, cy: 1 - cur.y });
+  frameCb?.(dt); const pr = R.getPixelRatio(); castShadow(R, cam, actor?.shadow ? [actor] : model?.shadow ? [model] : []); renderPost(scene, cam, Math.round(W * pr), Math.round(H * pr), { rad: Math.min(.16, blur), cx: .5 + cur.x, cy: 1 - cur.y });
 }
 // 向きを変えたキャラから見た台座の傾き
 function localGround(a) { const c = Math.cos(a), s = Math.sin(a); return { y: ground.y, sx: ground.sx * c - ground.sz * s, sz: ground.sx * s + ground.sz * c }; }
 
 // ── 立ち絵の書き出し（カードや進軍のドット代わりに使う） ──────
 const pcache = new Map(); let pRT = null;
-export function portrait(id, kind = 'bust', q = 1) {
+const ART = new URL('../assets/p/', import.meta.url).href;
+export const art = (id, k) => `${ART}${id}-${k === 'happy' ? 'joy' : k === 'icon' ? 'icon' : 'bust'}.webp`;       // キャラは書き出し済みの絵を使う（tools/portraits.html で作る）
+export const portrait = (id, kind) => typeof id === 'string' && id.includes(':') ? snap(id, kind) : art(id, kind);
+export function snap(id, kind = 'bust', q = 1) {
   const key = id + kind + q; if (pcache.has(key)) return pcache.get(key); if (failed) return ''; const en = typeof id === 'string' && id.includes(':');
   const w = q * (kind === 'icon' || kind === 'sprite' ? 192 : kind === 'poster' ? 400 : 320), h = q * (kind === 'icon' || kind === 'sprite' ? 192 : 400), S = new T.Scene(), ca = new T.PerspectiveCamera(22, w / h, .1, 30); let m;
-  if (en) { const [k, a, b] = id.split(':'); m = buildEnemy(k, a, !!b); m.st.enter = 1; animEnemy(m, 1, .001); } else { m = buildChar(charById(id)); if (kind === 'full' || kind === 'sprite') act(m, 'none'); animChar(m, .4, .016); if (kind === 'happy') m.face('happy'); }
-  m.root.rotation.y = kind === 'sprite' ? .55 : .22; const hy = m.headY || 1.2, hu = m.kind === 'human'; let cy, vh; if (en || kind === 'sprite' || kind === 'full') { cy = (m.height || 2) / 2 + .06; vh = (m.height || 2) * (en ? 1.25 : 1.28); if (kind === 'full') vh *= 1.02; } else if (kind === 'poster') { cy = hy + .02; vh = 1.98; } else if (kind === 'icon') { cy = hy + (hu ? .02 : 0); vh = hu ? 1.34 : 1.6; } else { cy = hu ? hy - .16 : hy - .34; vh = hu ? 1.78 : 1.95; }
-  const d = vh / (2 * Math.tan(11 * Math.PI / 180)); ca.position.set(0, cy + d * .04, d); ca.lookAt(0, cy, 0); S.add(m.root); const U = toonUniforms, old = { r: U.uRim.value.clone(), s: U.uShade.value.clone(), l: U.uLine.value }; U.uRim.value.set('#d8dcff'); U.uShade.value.set('#a69cd8'); U.uLine.value = 1.5 * 2 * Math.tan(11 * Math.PI / 180) / 260;
+  if (en) { const [k, a, b] = id.split(':'); m = buildEnemy(k, a, !!b); m.st.enter = 1; animEnemy(m, 1, .001); } else { m = buildChar(charById(id)); if (m.kind === 'human') { if (kind !== 'happy') m.st.mood = 'happy'; m.st.act = null; if (kind === 'happy') act(m, 'joy', 2); for (let i = 0; i < 60; i++) { m.st.blink = 2; m.mo.gz = 0; animChar(m, 2 + i / 60, 1 / 60); } m.gaze?.(0, 0); } else { if (kind === 'full' || kind === 'sprite') act(m, 'none'); animChar(m, .4, .016); if (kind === 'happy') m.face('happy'); } }
+  m.root.rotation.y = kind === 'sprite' ? .55 : .22; const hy = m.headY || 1.2, hu = m.kind === 'human'; let cy, vh; if (en || kind === 'sprite' || kind === 'full') { cy = (m.height || 2) / 2 + .06; vh = (m.height || 2) * (en ? 1.25 : 1.28); if (kind === 'full') vh *= 1.02; } else if (kind === 'poster') { cy = hy + .02; vh = 1.98; } else if (kind === 'icon') { cy = hy + (hu ? .03 : 0); vh = hu ? .47 : 1.6; } else { cy = hu ? hy - .13 : hy - .34; vh = hu ? .84 : 1.95; }
+  const d = vh / (2 * Math.tan(11 * Math.PI / 180)); ca.position.set(0, cy + d * .04, d); ca.lookAt(0, cy, 0); S.add(m.root); const U = toonUniforms, old = { r: U.uRim.value.clone(), s: U.uShade.value.clone(), l: U.uLine.value }; U.uRim.value.set('#d8dcff'); U.uShade.value.set('#a69cd8'); U.uLine.value = (hu ? 1.7 : 1.5) * 2 * Math.tan(11 * Math.PI / 180) / (hu ? 330 : 260); ca.updateMatrixWorld(); castShadow(R, ca, [m]);
   R.setClearColor('#000', 0); const buf = develop(S, ca, w, h); R.setClearColor('#0b0d2c', 1); U.uRim.value.copy(old.r); U.uShade.value.copy(old.s); U.uLine.value = old.l; m.dispose();
   const c = document.createElement('canvas'); c.width = w; c.height = h; unpack(c, buf);
-  const out = kind === 'sprite' ? c : c.toDataURL('image/png'); pcache.set(key, out); return out;
+  const out = kind === 'sprite' || q > 1 ? c : c.toDataURL('image/png'); pcache.set(key, out); return out;
 }
 
 // 星海進軍用の走りのコマ（0〜7=走り、8=立ち）
-export function runFrames(id) {
-  const key = 'run' + id; if (pcache.has(key)) return pcache.get(key); if (failed) return null; const m = buildChar(charById(id)), out = []; if (!m.mo) { m.dispose(); const c = portrait(id, 'sprite'), a = Array(9).fill(c); pcache.set(key, a); return a; }
-  const w = 160, S = new T.Scene(), ca = new T.PerspectiveCamera(22, 1, .1, 30), vh = 2.62, d = vh / (2 * Math.tan(11 * Math.PI / 180)), U = toonUniforms, old = U.uLine.value; ca.position.set(0, 1.12 + d * .08, d); ca.lookAt(0, 1.08, 0); S.add(m.root); m.root.rotation.y = .95; U.uLine.value = 1.7 * 2 * Math.tan(11 * Math.PI / 180) / 150; R.setClearColor('#000', 0);
+export function runFrames(id) { const L = Array.from({ length: 9 }, () => { const c = document.createElement('canvas'); c.width = c.height = 160; return c; }), im = new Image(); im.onload = () => L.forEach((c, i) => c.getContext('2d').drawImage(im, i * 160, 0, 160, 160, 0, 0, 160, 160)); im.src = `${ART}${id}-run.webp`; return L; }
+export function drawRun(id) {
+  const key = 'run' + id; if (pcache.has(key)) return pcache.get(key); if (failed) return null; const m = buildChar(charById(id)), out = []; if (!m.mo) { m.dispose(); const c = snap(id, 'sprite'), a = Array(9).fill(c); pcache.set(key, a); return a; }
+  const w = 160, S = new T.Scene(), ca = new T.PerspectiveCamera(22, 1, .1, 30), vh = 2.5, d = vh / (2 * Math.tan(11 * Math.PI / 180)), U = toonUniforms, old = U.uLine.value; ca.position.set(0, 1.12 + d * .08, d); ca.lookAt(0, 1.08, 0); S.add(m.root); m.root.rotation.y = .95; U.uLine.value = 1.7 * 2 * Math.tan(11 * Math.PI / 180) / 150; R.setClearColor('#000', 0);
   const shot = () => { const b = develop(S, ca, w, w), c = document.createElement('canvas'); c.width = c.height = w; unpack(c, b); out.push(c); };
   animChar(m, .4, .016); const idle = () => { m.mo.move(0); for (let i = 0; i < 20; i++) animChar(m, .4 + i / 60, 1 / 60); shot(); }; m.mo.move(2); m.mo.speed = 2; m.st.blink = 9; for (let i = 0; i < 24; i++) animChar(m, .4 + i / 60, 1 / 60);
   const st = TAU / 8; for (let f = 0; f < 8; f++) { const goal = f * st; for (let g = 0; g < 40 && Math.abs((((m.mo.ph - goal) % TAU) + TAU * 1.5) % TAU - Math.PI) > .13; g++) animChar(m, 1, 1 / 120); shot(); } m.mo.speed = 0; idle();

@@ -2,7 +2,7 @@
 import { charById, ATTR, ATTRS, statsOf } from './data.js';
 import * as stage from './stage.js';
 import { S, save, give, count, addBond } from './state.js';
-import { se, bgm } from './audio.js';
+import { se, bgm, voice } from './audio.js';
 import { $, el, on, ic, at, sheet, img, fmt, vib, rewards, sleep } from './ui.js';
 const TAU = Math.PI * 2, LEN = 180;
 const UPS = {
@@ -61,7 +61,7 @@ function draw() {
 }
 function loop(now) { if (!G || G.end) return; requestAnimationFrame(loop); const dt = Math.min(.045, (now - (G.last || now)) / 1000); G.last = now; if (!G.pause && !document.hidden) update(dt); if (G && !G.end) draw(); }
 async function finish(win) {
-  const g = G; if (g.end) return; g.end = true; bgm(null); se(win ? 'win' : 'lose'); for (const [a, b] of [['pointermove', g.mv], ['pointerup', g.pu], ['pointercancel', g.pu], ['keydown', g.kd], ['keyup', g.kd], ['resize', g.rs]]) removeEventListener(a, b);
+  const g = G; if (g.end) return; g.end = true; bgm(null); se(win ? 'win' : 'lose'); if (win) setTimeout(() => voice(g.ch.id, 'win', 2), 500); for (const [a, b] of [['pointermove', g.mv], ['pointerup', g.pu], ['pointercancel', g.pu], ['keydown', g.kd], ['keyup', g.kd], ['resize', g.rs]]) removeEventListener(a, b);
   const sc = Math.min(1, g.t / LEN), adv = 1 + Object.keys(S.stage).length * .14, first = (S.day.c.marchwin || 0) === 0, r = { coin: Math.round((g.kills * 9 + sc * 1200) * adv), dust: Math.round((g.kills * .55 + sc * 70) * adv), gem: win && first ? 80 : 0 }; S.stat.march += g.kills; const best = g.kills > S.stat.marchBest; S.stat.marchBest = Math.max(S.stat.marchBest, g.kills); if (win) count('marchwin'); count('play'); const up = addBond(g.ch.id, 14); give(r); save(); await sleep(500);
   await sheet({ title: win ? '踏破！' : `${Math.floor(g.t / 60)}分${Math.floor(g.t % 60)}秒 生存`, close: false, body: `<div class="mres">${img(g.ch.id, win ? 'happy' : 'bust')}<div><p class="big">${g.kills}<small>撃破${best ? '（自己ベスト）' : ''}</small></p><p class="note">Lv${g.lv} まで成長</p>${up ? '<p class="up">絆レベルが上がった！</p>' : ''}</div></div><div class="rws">${rewards(r)}</div>${win && first ? '' : '<p class="note">毎日最初の踏破で星晶石80個</p>'}`, btns: [{ v: 'y', t: '受け取る', c: 'gold' }] });
   g.sc.classList.remove('on'); g.sc.innerHTML = ''; document.body.classList.remove('in-battle'); G = null; stage.start(); g.res(win);

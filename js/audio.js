@@ -1,5 +1,5 @@
-// 音：BGMも効果音もその場で合成する（音源ファイルなし）。
-let ac = null, master, bgmG, seG, rev, cur = null, timer = 0, want = null; const vol = { bgm: .7, se: .8 };
+// 音：BGMと効果音はその場で合成し、キャラの声だけ音声ファイル（assets/v）を使う。
+let ac = null, master, bgmG, seG, voG, voA, rev, cur = null, timer = 0, want = null; const vol = { bgm: .7, se: .8, voice: .9 };
 const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const midi = (s) => { let i = 1, n = NOTE[s[0]]; while (s[i] === '#' || s[i] === 'b') n += s[i++] === '#' ? 1 : -1; return n + (+s.slice(i) + 1) * 12; };
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -22,7 +22,7 @@ let dead = false;
 function boot() {
   if (ac || dead) return !!ac; const A = window.AudioContext || window.webkitAudioContext; if (!A) return false; try { ac = new A(); } catch { dead = true; return false; } try {
   const cp = ac.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; master = ac.createGain(); master.gain.value = .9; master.connect(cp); cp.connect(ac.destination);
-  bgmG = ac.createGain(); seG = ac.createGain(); bgmG.gain.value = vol.bgm * 1.1; seG.gain.value = vol.se; bgmG.connect(master); seG.connect(master);
+  voG = ac.createGain(); voG.gain.value = vol.voice * 1.5; voA = ac.createAnalyser(); voA.fftSize = 512; voG.connect(voA); voA.connect(master); bgmG = ac.createGain(); seG = ac.createGain(); bgmG.gain.value = vol.bgm * 1.1; seG.gain.value = vol.se; bgmG.connect(master); seG.connect(master);
   const n = ac.sampleRate * 2.2, ir = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8); } rev = ac.createConvolver(); rev.buffer = ir; const rg = ac.createGain(); rg.gain.value = .32; rev.connect(rg); rg.connect(master); return true; } catch (e) { dead = true; ac = null; console.warn('音:', e?.message || e); return false; }
 }
 let nb = null; const noiseBuf = () => { if (!nb) { nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return nb; };
@@ -44,7 +44,7 @@ function schedule() {
 }
 function bgm_(name) { want = name; if (!ac || ac.state !== 'running') return; if (cur?.name === name) return; if (cur) { const g = cur.g; g.gain.setTargetAtTime(0, ac.currentTime, .25); setTimeout(() => g.disconnect(), 1600); cur = null; } if (!name || !TRACKS[name]) return; const g = ac.createGain(); g.connect(bgmG); cur = { name, t: TRACKS[name], g, i: 0, at: ac.currentTime + .12 }; clearInterval(timer); timer = setInterval(schedule, 70); schedule(); }
 function unlock_() { if (!boot()) return; if (ac.state !== 'running') Promise.resolve(ac.resume()).then(() => bgm(want)).catch(() => { }); else bgm(want); }
-function setVol_(b, s) { vol.bgm = b; vol.se = s; if (ac) { bgmG.gain.setTargetAtTime(b * 1.1, ac.currentTime, .05); seG.gain.setTargetAtTime(s, ac.currentTime, .05); } }
+function setVol_(b, s, v = vol.voice) { vol.bgm = b; vol.se = s; vol.voice = v; if (ac) { voG.gain.setTargetAtTime(v * 1.5, ac.currentTime, .05); bgmG.gain.setTargetAtTime(b * 1.1, ac.currentTime, .05); seG.gain.setTargetAtTime(s, ac.currentTime, .05); } }
 function pause_(p) { if (!ac) return; if (p) ac.suspend().catch(() => { }); else Promise.resolve(ac.resume()).then(() => { if (cur) cur.at = Math.max(cur.at, ac.currentTime + .05); }).catch(() => { }); }
 
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28]; const S = {
@@ -59,7 +59,16 @@ const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28]; const S = {
   r5: (t) => { noise(t, 1.6, { v: .2, ft: 'lowpass', f: 7000, f2: 200, rv: .7 }); tone(t, 80, .8, { v: .4, f2: 36 }); [0, 4, 7, 11, 12, 16, 19, 24, 28].forEach((n, i) => bell(t + .1 + i * .06, hz(69 + n), .16, 1.8)); [57, 64, 69, 73, 76].forEach(m => tone(t + .1, hz(m), 2.6, { v: .05, w: 'sawtooth', lp: 2200, sus: 1, a: .08, det: [-8, 8], rv: .7 })); }, text: (t) => tone(t, 1240, .018, { v: .022, w: 'triangle' }), page: (t) => noise(t, .12, { v: .06, ft: 'bandpass', f: 2200, f2: 900, q: 1 }), gem: (t) => { tone(t, 1700 + Math.random() * 500, .05, { v: .035 }); },
 };
 export function se(n, a) { if (!ac || ac.state !== 'running' || vol.se <= 0) return; try { S[n]?.(ac.currentTime + .001, a); } catch { } }
+// ── キャラの声：1人1ファイルに8つのセリフが並ぶ。声の間はBGMを少し下げる ──────
+const VB = new URL('../assets/v/', import.meta.url).href, vb = new Map(); let vix = null, now = null, vseq = 0;
+const vload = (id) => { let p = vb.get(id); if (p) { vb.delete(id); vb.set(id, p); return p; } p = (async () => { vix ||= fetch(VB + 'index.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }); let ix; try { ix = await vix; } catch (e) { vix = null; throw e; } const r = await fetch(`${VB}${id}.mp3`); if (!r.ok) throw Error(r.status); const d = await r.arrayBuffer(); return { b: await new Promise((ok, ng) => ac.decodeAudioData(d, ok, ng)), m: ix[id] }; })(); p.catch(() => vb.delete(id)); vb.set(id, p); while (vb.size > 10) vb.delete(vb.keys().next().value); return p; };
+function hush_(t = .08) { vseq++; const n = now; now = null; if (n) { n.g.gain.setTargetAtTime(0, ac.currentTime, t / 3); try { n.s.stop(ac.currentTime + t * 2); } catch { } } if (ac) bgmG.gain.setTargetAtTime(vol.bgm * 1.1, ac.currentTime, .25); }
+async function voice_(id, clip, late = 1.2) {                                     // late 秒より読み込みが遅れたら、間が悪いので鳴らさない
+  if (!ac || ac.state !== 'running' || vol.voice <= 0) return; hush_(); const me = vseq, t0 = ac.currentTime; try { const { b, m } = await vload(id), q = m?.[CLIP[clip]]; if (me !== vseq || !q || ac.currentTime - t0 > late) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.connect(g); g.connect(voG); s.start(ac.currentTime, Math.max(0, q[0] - .02), q[1] + .08); now = { s, g }; bgmG.gain.setTargetAtTime(vol.bgm * .62, ac.currentTime, .08); s.onended = () => { if (now?.s === s) { now = null; bgmG.gain.setTargetAtTime(vol.bgm * 1.1, ac.currentTime, .3); } g.disconnect(); }; } catch (e) { console.warn('声:', e?.message || e); }
+}
+const CLIP = { l0: 0, l1: 1, l2: 2, l3: 3, in: 4, sk: 5, win: 6, at: 7 }, vd = new Uint8Array(512);
+export const level = () => { if (!now || !voA) return 0; voA.getByteTimeDomainData(vd); let s = 0; for (let i = 0; i < 512; i++) { const v = (vd[i] - 128) / 128; s += v * v; } return Math.min(1, Math.sqrt(s / 512) / Math.max(.05, vol.voice) * 4.2); };
 export const state = () => ({ ctx: ac?.state, track: cur?.name });
 // 音で何が起きても、操作や進行は止めない（全ボタンがここを通るため）
 const safe = (f) => (...a) => { try { return f(...a); } catch (e) { console.warn('音:', e?.message || e); } };
-export const bgm = safe(bgm_), unlock = safe(unlock_), setVol = safe(setVol_), pause = safe(pause_);
+export const bgm = safe(bgm_), unlock = safe(unlock_), setVol = safe(setVol_), pause = safe(pause_), voice = safe(voice_), hush = safe(hush_), readyVoice = safe((ids) => { if (ac && vol.voice > 0) ids.forEach(i => vload(i).catch(() => { })); });
