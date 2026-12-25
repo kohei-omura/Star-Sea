@@ -9,6 +9,13 @@
     "test": "node --test tests/*.test.js",
     "e2e": "node tests/e2e.mjs",
     "balance": "node tests/balance.mjs",
-    "www": "node tools/www.mjs"
+    "www": "node tools/www.mjs",
+    "ios": "node tools/ios.mjs"
+  },
+  "dependencies": {
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/haptics": "^8.0.3",
+    "@capacitor/ios": "^8.7.2"
   }
 }
