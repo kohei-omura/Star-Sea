@@ -23,7 +23,9 @@ export function migrate(o) {
   const q = r.fortune; if (!q || typeof q !== 'object' || !['大吉', '中吉', '吉', '小吉', '末吉'].includes(q.r) || !ATTR[q.at] || !charById(q.c)) r.fortune = null; else q.n = num(q.n, 1); for (const k of ['bgm', 'se', 'voice']) r.set[k] = Math.min(1, Math.max(0, Number.isFinite(+r.set[k]) ? +r.set[k] : .7)); if (!(o.set && o.set.q) && r.set.fine === false) r.set.q = 'low'; delete r.set.fine; if (!['auto', 'high', 'mid', 'low'].includes(r.set.q)) r.set.q = 'auto'; return r;
 }
 export function load() { let raw = null; try { raw = localStorage.getItem(KEY); } catch { } let o = null; if (raw) try { o = JSON.parse(raw); if ((o.v || 1) < 3) localStorage.setItem(KEY + '_V2', raw); } catch { try { localStorage.setItem(KEY + '_BROKEN', raw); } catch { } } Object.assign(S, migrate(o)); roll(); return !!raw; }
-let st = 0; export function save() { clearTimeout(st); st = setTimeout(flush, 120); } export function flush() { clearTimeout(st); try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch { return false; } }
+// 別のタブで遊び始めたら、こちらの古い記録では上書きしない（次に触ったときに読み直す）
+let st = 0, old = false; export function yieldSave() { old = true; clearTimeout(st); }
+export function save() { clearTimeout(st); st = setTimeout(flush, 120); } export function flush() { clearTimeout(st); if (old) return false; try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch { return false; } }
 export function wipe() { clearTimeout(st); for (const k in S) delete S[k]; Object.assign(S, migrate(null)); flush(); }
 // 引き継ぎコード。ASTRAL4 は圧縮して短くしたもの（貼り付けの途中切れを減らす）。ASTRAL3 も読める
 const b64 = (b) => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };

@@ -18,7 +18,13 @@ const hid = async () => {
     await h.goto(URL_); await h.waitForSelector('body.ready'); await h.tap('#title'); await h.waitForSelector('.veil.in h2', { timeout: 15000 }); await c3.close();
   })); log('画面を隠されても止まらない');
 };
-const side = Promise.all([old, hid].map(f => f().catch(e => { errs.push(e.message); })));
+const prot = async () => {      // 途中で落ちた端末は軽くして起動し、2つのタブで開いても進行が巻き戻らないこと
+  const c4 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' }), q = await c4.newPage(); await q.goto(new URL('privacy.html', URL_).href); await q.evaluate(() => { localStorage.setItem('ASTRAL_SAVE', JSON.stringify({ v: 3, step: 3, gem: 100 })); localStorage.setItem('ASTRAL_RUN', JSON.stringify({ tier: 2, t: Date.now() })); });
+  await q.goto(URL_); await q.waitForSelector('body.ready'); const r = await q.evaluate(() => [window.__astral.stage.report(), document.body.innerText.includes('画質を下げて')]); if (r[0].cap !== 1 || r[0].tier > 1 || !r[1]) throw Error('落ちたあとの保護が効かない ' + JSON.stringify(r)); log('途中で落ちたら軽くして起動');
+  const n = await c4.newPage(); await n.goto(new URL('privacy.html', URL_).href); await n.evaluate(() => { const o = JSON.parse(localStorage.getItem('ASTRAL_SAVE')); o.gem = 7777; localStorage.setItem('ASTRAL_SAVE', JSON.stringify(o)); }); await n.waitForTimeout(500); await q.evaluate(() => window.__astral.st.flush()); const g = await n.evaluate(() => JSON.parse(localStorage.getItem('ASTRAL_SAVE')).gem); if (g !== 7777) throw Error('古いタブが上書きした ' + g);
+  await n.close(); await Promise.all([q.waitForEvent('load', { timeout: 15000 }), q.mouse.click(195, 420)]); await q.waitForSelector('body.ready'); const h = await q.evaluate(() => window.__astral.S.gem); if (h !== 7777) throw Error('読み直していない ' + h); await c4.close(); log('2つのタブでも巻き戻らない');
+};
+const side = Promise.all([old, hid, prot].map(f => f().catch(e => { errs.push(e.message); })));
 try {
   await p.goto(URL_); await p.waitForSelector('body.ready'); await p.click('#title'); await p.waitForSelector('#talk.on'); await p.click('.skip'); await p.fill('#nm', 'テスト'); await p.click('.sheet .gold'); await p.waitForSelector('#talk.on'); await p.click('.skip'); await p.waitForSelector('#battle.on'); log('導入と名前');
   const end = Date.now() + 60000; while (!(await on('.res'))) {      // 本当に指でなぞって戦う
