@@ -2,7 +2,7 @@
 import * as T from './vendor/three.js';
 import { MAXB } from './toon.js';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), X = V(1), Y = V(0, 1), Z = V(0, 0, 1), TAU = Math.PI * 2;
-const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
+export const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ss = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 
 // ── 骨の表（0番は動かない骨） ─────────────────────
 export class Bones {
@@ -20,7 +20,8 @@ function paramOn(c, v) { let best = 1e9, s = 0; for (let i = 0; i < c.n; i++) { 
 export const skinTo = (g, c) => put(g, (v, w) => along(c, paramOn(c, v), w, 0, 1));
 // 布：横方向 u(0〜本数) と縦方向 s(0〜節数) で、まわりの4本を混ぜる
 export const skinGrid = (g, cs, uf, sf, wrap) => put(g, (v, w) => { const n = cs.length; let u = uf(v); if (wrap) u = ((u % n) + n) % n; else u = cl(u, 0, n - 1); const a = Math.min(n - 1, Math.floor(u)), b = wrap ? (a + 1) % n : Math.min(n - 1, a + 1), t = u - a, s = sf(v); along(cs[a], s, w, 0, 1 - t); along(cs[b], s, w, 2, t); });
-export const skinJoint = (g, js) => put(g, (v, w) => { let k = 0, up = 1; for (const [b, y, r] of js) { const t = ss(y + r, y - r, v.y); if (k < 3) { w(k, k ? js[k - 1][0] : 0, up * (1 - t)); } up *= t; k++; } w(k, js[k - 1][0], up); });
+// 布の頂点が持つ (u,v) で直接割り振る
+export const skinUV = (g, cs, seg, wrap) => { let i = 0; const q = g.userData.uv; return put(g, (v, w) => { const n = cs.length; let u = q[i * 2] * (wrap ? n : n - 1); const s = q[i * 2 + 1] * seg; i++; const a = wrap ? Math.floor(u) % n : Math.min(n - 1, Math.floor(u)), b = wrap ? (a + 1) % n : Math.min(n - 1, a + 1), t = u - Math.floor(u); along(cs[a], s, w, 0, 1 - t); along(cs[b], s, w, 2, t); }); };
 
 // ── 揺れもの：根元について行きながら、元の形へ戻ろうとする節の連なり ──────
 const mats = new Map();
@@ -28,7 +29,7 @@ function partMatrix(rig, name, root) { let m = mats.get(name); if (m) return m; 
 export class Springs {
   constructor(rig) { this.rig = rig; this.c = []; this.balls = []; this.fresh = true; this.root = new T.Matrix4(); }
   // pts: 部位の中の座標。stiff: 戻る強さ、drag: 減衰、wind: 風の受けやすさ、col: 当たり判定の種類
-  chain(part, pts, o = {}) { const n = pts.length - 1, c = { part, p: pts, n, b: this.rig.bones.alloc(n), len: [], dir: [], cur: [], pre: [], q: [], stiff: o.stiff ?? .1, drag: o.drag ?? .14, wind: o.wind ?? 1, col: o.col || '', ph: this.c.length * 1.7, lim: [] }; for (let i = 0; i < n; i++) { const d = pts[i + 1].clone().sub(pts[i]); c.len.push(d.length()); c.dir.push(d.normalize()); c.cur.push(V()); c.pre.push(V()); c.q.push(Q()); } this.c.push(c); return c; }
+  chain(part, pts, o = {}) { const n = pts.length - 1, c = { part, p: pts, n, sink: o.sink, b: o.sink ? 0 : this.rig.bones.alloc(n), len: [], dir: [], cur: [], pre: [], q: [], stiff: o.stiff ?? .1, drag: o.drag ?? .14, wind: o.wind ?? 1, col: o.col || '', ph: this.c.length * 1.7, lim: [] }; for (let i = 0; i < n; i++) { const d = pts[i + 1].clone().sub(pts[i]); c.len.push(d.length()); c.dir.push(d.normalize()); c.cur.push(V()); c.pre.push(V()); c.q.push(Q()); } this.c.push(c); return c; }
   // 当たり判定の球（部位の中の座標）。初めから中にある節は、その位置までを許す
   ball(tag, part, p, r) { this.balls.push({ tag, part, p, r, w: V() }); }
   step(dt, t, wind = 1) {
@@ -46,9 +47,9 @@ export class Springs {
           const w = c.wind * wind * L * h * .012 * (.35 + i * .3); cur.x += (gust + Math.sin(t * 2.3 + c.ph + i)) * w; cur.z += Math.cos(t * 1.7 + c.ph + i * .8) * w * .6;
           v3.copy(base).addScaledVector(ax, L).sub(cur).multiplyScalar(ks); cur.add(v3);
           for (let k = 0; k < this.balls.length; k++) { const r = c.lim[i][k]; if (!r) continue; v3.copy(cur).sub(this.balls[k].w); const d = v3.length(); if (d < r) cur.addScaledVector(v3, (r - d) / (d || 1)); }
-          v3.copy(cur).sub(base).normalize(); if (v3.dot(ax) < -.2) v3.lerp(ax, .6).normalize(); cur.copy(base).addScaledVector(v3, L);
+          v3.copy(cur).sub(base).normalize(); { const d = v3.dot(ax); if (d < .3) v3.lerp(ax, .3 + (.3 - d) * .35).normalize(); } cur.copy(base).addScaledVector(v3, L);
           c.q[i].setFromUnitVectors(ax, v3); q2.premultiply(c.q[i]);
-          if (s === n - 1) { q3.copy(qi).multiply(q2); v4.copy(base).applyMatrix4(inv); rig.bones.set(c.b + i, q3, c.p[i], v4); }
+          if (s === n - 1) { q3.copy(qi).multiply(q2); v4.copy(base).applyMatrix4(inv); c.sink ? c.sink(i, q3, c.p[i], v4) : rig.bones.set(c.b + i, q3, c.p[i], v4); }
           base.copy(cur);
         }
       }
@@ -58,7 +59,7 @@ export class Springs {
 }
 
 // ── 姿勢の表：動きはすべてこの数字の組で表し、切り替えは数字の差をなめらかに消して行う ──
-const CH = ['bx', 'by', 'bz', 'rx', 'ry', 'rz', 'hx', 'hy', 'hz', 'lx', 'ly', 'lz', 'mx', 'my', 'mz', 'ex', 'ez', 'fx', 'fz', 'Lx', 'Ly', 'Lz', 'Rx', 'Ry', 'Rz', 'tl', 'tr', 'yaw', 'sq', 'trail'], N = CH.length;
+const CH = ['bx', 'by', 'bz', 'rx', 'ry', 'rz', 'hx', 'hy', 'hz', 'lx', 'ly', 'lz', 'mx', 'my', 'mz', 'ex', 'ez', 'fx', 'fz', 'Lx', 'Ly', 'Lz', 'Rx', 'Ry', 'Rz', 'tl', 'tr', 'yaw', 'sq', 'trail', 'hr', 'sl', 'sr', 'gl', 'gr', 'lk'], N = CH.length;
 export const I = Object.fromEntries(CH.map((k, i) => [k, i]));
 // b*:体 r*:体の傾き h*:頭 l*:左腕 m*:右腕 e*:左ひじ f*:右ひじ L*,R*:足先の位置 t*:つま先 yaw:下半身の向き sq:伸び縮み trail:軌跡
 const base = (p, st) => { p.fill(0); p[I.lz] = -.36; p[I.mz] = .36; p[I.ex] = p[I.fx] = -.28; p[I.by] = -.012; if (st === 1) { p[I.mz] = .8; p[I.mx] = .12; p[I.fx] = -.5; p[I.fz] = -1.75; p[I.rz] = -.02; p[I.hz] = .05; p[I.bx] = -.012; } if (st === 2) { p[I.lx] = p[I.mx] = -.42; p[I.lz] = -.2; p[I.mz] = .2; p[I.ex] = p[I.fx] = -.62; p[I.ez] = .72; p[I.fz] = -.72; } if (st === 3) { p[I.mz] = .5; p[I.fx] = -.4; p[I.Lx] = -.012; p[I.Rx] = .02; p[I.Rz] = .035; p[I.ry] = -.1; p[I.hy] = .1; } };
@@ -80,10 +81,10 @@ const STATE = {
 
 // 状態の切り替え。直前の姿勢と速さを引き継ぎ、差だけを約0.25秒で消す（慣性補間）
 export class Motion {
-  constructor(o = {}) { this.p = new Float32Array(N); this.t = new Float32Array(N); this.o = new Float32Array(N); this.v = new Float32Array(N); this.last = new Float32Array(N); this.name = 'idle'; this.at = 0; this.d = 1; this.speed = 0; this.goal = 0; this.ph = 0; this.stance = o.stance || 0; this.first = true; this.mood = 'normal'; }
-  play(n, d = .9) { this.next = [STATE[n] ? n : 'joy', d]; }
+  constructor(o = {}) { this.p = new Float32Array(N); this.t = new Float32Array(N); this.o = new Float32Array(N); this.v = new Float32Array(N); this.last = new Float32Array(N); this.name = 'idle'; this.at = 0; this.d = 1; this.speed = 0; this.goal = 0; this.ph = 0; this.stance = o.stance || 0; this.first = true; this.mood = 'normal'; this.fb = o.base || base; this.fs = o.states || STATE; this.fg = o.gait || gait; }
+  play(n, d = .9) { this.next = [this.fs[n] ? n : 'joy', d]; }
   move(v) { this.goal = v; }
-  eval(p, t) { base(p, this.stance); const b = Math.sin(t * 2.1), s = Math.sin(t * .75); p[I.by] += b * .006; p[I.lz] += b * .02; p[I.mz] -= b * .02; p[I.bx] += s * .014; p[I.rz] += s * .014; p[I.hz] += Math.sin(t * .9) * .03 - s * .01; p[I.hx] += Math.sin(t * 1.3) * .022; p[I.hy] += Math.sin(t * .5) * .06; p[I.ry] += Math.sin(t * .42) * .03; if (this.speed > .01) gait(p, this.ph, this.speed); return this.name === 'idle' ? 'normal' : STATE[this.name](p, cl(this.at / this.d)); }
+  eval(p, t) { this.fb(p, this.stance, t); const b = Math.sin(t * 2.1), s = Math.sin(t * .75); p[I.by] += b * .006; p[I.lz] += b * .02; p[I.mz] -= b * .02; p[I.bx] += s * .014; p[I.rz] += s * .014; p[I.hz] += Math.sin(t * .9) * .03 - s * .01; p[I.hx] += Math.sin(t * 1.3) * .022; p[I.hy] += Math.sin(t * .5) * .06; p[I.ry] += Math.sin(t * .42) * .03; if (this.speed > .01) this.fg(p, this.ph, this.speed); return this.name === 'idle' ? 'normal' : this.fs[this.name](p, cl(this.at / this.d)); }
   step(dt, t) {
     this.speed += (this.goal - this.speed) * (1 - Math.exp(-dt * 6)); this.ph += dt * TAU * lerp(1.15, 2.15, cl(this.speed - 1)); this.at += dt; let sw = false; if (this.next) { [this.name, this.d] = this.next; this.at = 0; this.next = null; sw = true; } else if (this.name !== 'idle' && this.at >= this.d) { this.name = 'idle'; sw = true; }
     this.mood = this.eval(this.t, t);
@@ -91,20 +92,6 @@ export class Motion {
     const w = 13, e = Math.exp(-w * dt); for (let i = 0; i < N; i++) { const x0 = this.o[i], c = this.v[i] + w * x0; this.o[i] = (x0 + c * dt) * e; this.v[i] = (this.v[i] - w * c * dt) * e; const n = this.t[i] + (this.first ? 0 : this.o[i]); if (dt > 1e-4 && !sw) { let d = n - this.p[i]; if ((i === I.ry || i === I.yaw) && Math.abs(d) > 3) d = 0; this.last[i] = d / dt; } this.p[i] = n; } this.first = false; return this.p;
   }
 }
-
-// ── 足の接地：足先を地面に置いたまま、腰の高さに合わせてひざと足首を曲げる ──────
-const HIP = .46, TH = .2, SH = .2, ANK = .06, kneeP = V(0, -TH, 0), ankP = V(0, -TH - SH, 0);
-export function legIK(rig, side, p, ground) {
-  const L = side < 0, n = L ? 'legL' : 'legR', g = rig.parts[n].g, j = rig.joints[n], a = L ? 'L' : 'R', B = rig.parts.body.g, yaw = p[I.yaw], cy = Math.cos(yaw), sy = Math.sin(yaw), hx = side * .095;
-  const hip = v1.set(hx, HIP - .5, 0).applyQuaternion(B.quaternion).add(v2.set(0, .5, 0)).add(rig.hipBase);
-  let fx = side * .1 + p[I[a + 'x']], fz = p[I[a + 'z']]; const wx = fx * cy + fz * sy, wz = -fx * sy + fz * cy, gy = ground ? ground.y + ground.sx * wx + ground.sz * wz : 0, d = v2.set(wx, gy + ANK + p[I[a + 'y']], wz).sub(hip); const D = d.length(), len = cl(D, .16, TH + SH - .002); d.multiplyScalar(len / D);
-  q1.setFromAxisAngle(Y, -yaw); d.applyQuaternion(q1); const roll = Math.asin(cl(d.x / len, -1, 1)), pit = Math.atan2(-d.z, -d.y), kb = Math.PI - Math.acos(cl((TH * TH + SH * SH - len * len) / (2 * TH * SH), -1, 1)), ha = Math.acos(cl((TH * TH + len * len - SH * SH) / (2 * TH * len), -1, 1));
-  g.position.copy(hip); g.quaternion.setFromAxisAngle(Y, yaw).multiply(q1.setFromAxisAngle(X, pit)).multiply(q1.setFromAxisAngle(Z, roll)).multiply(q1.setFromAxisAngle(X, -ha));
-  q2.setFromAxisAngle(X, kb); rig.bones.set(j[0], q2, kneeP, kneeP); const an = v3.set(0, -SH, 0).applyQuaternion(q2).add(kneeP);
-  q3.identity(); if (ground) { q3.setFromUnitVectors(Y, v4.set(-ground.sx, 1, -ground.sz).normalize()); q3.slerp(q1.identity(), cl(p[I[a + 'y']] * 8)); }
-  q3.multiply(q1.setFromAxisAngle(Y, yaw + side * .12)).multiply(q1.setFromAxisAngle(X, p[I['t' + (L ? 'l' : 'r')]])); q1.copy(g.quaternion).invert().multiply(q3); const at = v4.copy(an); rig.bones.set(j[1], q1, ankP, at);
-}
-export function elbow(rig, n, x, z) { const j = rig.joints[n]; if (!j) return; q1.setFromAxisAngle(Z, z).multiply(q2.setFromAxisAngle(X, x)); rig.bones.set(j[0], q1, j[1], j[1]); const h = rig.parts[n === 'armR' ? 'handR' : 'handL']; if (h) { h.g.quaternion.copy(q1); h.g.position.copy(j[1]); } }
 
 // ── 武器の軌跡：刃の通り道を帯にして、後ろほど薄くする ──────────────
 export class Trail {
