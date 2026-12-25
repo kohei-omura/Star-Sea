@@ -32,11 +32,11 @@ let depth = 0; export function sheet({ title, body, btns = [], cls = '', close =
 }
 export const confirm = (title, body, yes = 'はい', no = 'やめる') => sheet({ title, body: `<p class="lead">${body}</p>`, btns: [{ v: '', t: no, c: 'ghost' }, { v: 'y', t: yes, c: 'gold' }] }).then(v => v === 'y');
 
-// 立ち絵は必要になった時に1枚ずつ生成する（一度に作ると固まるため）
+// 仲間は書き出し済みの絵を読み込み、敵は必要になった時に1枚ずつ生成する（一度に作ると固まるため）
 const queue = []; let busy = false; function pump() { if (busy) return; busy = true; (function next() { const q = queue.shift(); if (!q) { busy = false; return; } if (q.i.isConnected) { q.i.src = stage.portrait(q.id, q.k); q.i.classList.add('rdy'); } setTimeout(next, 0); })(); }
 export const img = (id, k = 'bust', c = '') => `<img class="pt ${c}" data-p="${id}" data-k="${k}" alt="">`;
-export function hydrate(r = document) { if (!stage.isOk()) return; $$('img[data-p]', r).forEach(i => { const id = /^\d+$/.test(i.dataset.p) ? +i.dataset.p : i.dataset.p, k = i.dataset.k; delete i.dataset.p; i.removeAttribute('data-p'); queue.push({ i, id, k }); }); pump(); }
+export function hydrate(r = document) { $$('img[data-p]', r).forEach(i => { const p = i.dataset.p, id = /^\d+$/.test(p) ? +p : p, k = i.dataset.k; if (id === p && !stage.isOk()) return; i.removeAttribute('data-p'); if (id !== p) { i.onload = () => i.classList.add('rdy'); i.src = stage.portrait(id, k); return; } queue.push({ i, id, k }); }); pump(); }
 new MutationObserver(m => { if (m.some(x => x.addedNodes.length)) hydrate(); }).observe(document.documentElement, { childList: true, subtree: true });
-export function card(id, o = {}) { const c = charById(id), w = S.own[id]; return `<button class="card r${c.r} a-${c.at} ${o.cls || ''} ${!w && !o.show ? 'lock' : ''}" data-a="${o.a || 'chara'}" data-id="${id}" ${o.attr || ''} aria-label="${c.name} 星${c.r}">${img(id)}<span class="ca">${at(c.at)}</span>${o.tag ? `<span class="tag">${o.tag}</span>` : ''}<span class="cf">${star(c.r)}<b>${c.name}</b>${w && !o.nolv ? `<i>Lv${w.lv}${w.lb ? ` <em>+${w.lb}</em>` : ''}</i>` : ''}</span></button>`; }
+export function card(id, o = {}) { const c = charById(id), w = S.own[id]; return `<button class="card r${c.r} a-${c.at} ${o.cls || ''} ${!w && !o.show ? 'lock' : ''}" data-a="${o.a || 'chara'}" data-id="${id}" ${o.attr || ''} aria-label="${c.name} 星${c.r}">${img(id)}<span class="ca">${at(c.at)}</span>${c.lim ? '<span class="lmt">限定</span>' : ''}${o.tag ? `<span class="tag">${o.tag}</span>` : ''}<span class="cf">${star(c.r)}<b>${c.name}</b>${w && !o.nolv ? `<i>Lv${w.lv}${w.lb ? ` <em>+${w.lb}</em>` : ''}</i>` : ''}</span></button>`; }
 export const attrN = (a) => `<span class="an">${at(a)}${ATTR[a].n}</span>`;
 export { ic, at, star };
