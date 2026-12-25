@@ -26,10 +26,10 @@ const SKY = `uniform sampler2D N;uniform vec3 a,b,c,n1,n2,L;uniform float st,cl,
   vec3 s=mix(c,b,smoothstep(0.,.2,y));s=mix(s,a,smoothstep(.14,.6,y));float w=texture2D(N,q*2.+vec2(t*.0004,.1)).r,f1=texture2D(N,q*23.+w*.2).b-.5,f2=texture2D(N,q*61.).b-.5;
   float n=texture2D(N,q*3.+w*.14+vec2(t*.0006,0.)).r+f1*.12+f2*.05,m=texture2D(N,q*6.-w*.1+vec2(.37,.11)).g+f1*.15+f2*.06,band=exp(-pow((d.y-.2-d.x*.3)*4.,2.));
   s+=(1.-s*.75)*n1*pow(smoothstep(.34,.95,n),1.5)*(.3+.85*band)*.85;s+=(1.-min(s,1.)*.8)*n2*pow(smoothstep(.45,1.,m),1.6)*(.18+1.05*band)*.8;s+=(1.-min(s,1.))*c*exp(-y*9.)*.5;
-  float sun=max(dot(d,L),0.);s+=(1.-min(s,1.)*.7)*mix(c,vec3(1.),.45)*(pow(sun,26.)*.3);
+  float sun=max(dot(d,L),0.);s+=(1.-min(s,1.)*.7)*mix(c,vec3(1.),.45)*(pow(sun,26.)*.3)*(1.2-dot(c,vec3(.3,.59,.11)));
   float e=max(d.y,0.),cov=mix(.5,.86,smoothstep(.02,.34,e))+.5*(1.-cl),D=cd(q),k=smoothstep(cov,cov+.3,D);
   if(k>.002){vec2 l=vec2(atan(L.x,-L.z),asin(L.y))/6.28318-q;l=normalize(l+1e-5)*.011;float D2=cd(q+l),li=smoothstep(.0,1.,.5+(D-D2)*2.1);
-   vec3 lo=mix(b,a,.35)*.9+c*.1,hi=mix(mix(c,b,.15),vec3(1.),.3);vec3 o=mix(lo,hi,li*(.5+.5*smoothstep(0.,.3,1.-k*.55)));o+=hi*pow(sun,9.)*(1.-k)*.7;s=mix(s,o,k*smoothstep(-.005,.05,d.y)*.66);}
+   vec3 lo=mix(b,a,.35)*.9+c*.1,hi=min(mix(mix(c,b,.15),vec3(1.),.3),vec3(.97));vec3 o=mix(lo,hi,li*(.5+.5*smoothstep(0.,.3,1.-k*.55)));o+=hi*pow(sun,9.)*(1.-k)*.7;s=mix(s,o,k*smoothstep(-.005,.05,d.y)*.66);}
   return s;}`;
 const DV = 'varying vec3 d;void main(){d=position;gl_Position=(projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.)).xyww;}', sm = { value: null }, sz = { value: V2(1, 1) };
 // 画面に出す空。色と雲は下の drawSky が半分の細かさで描いた絵を使い、星だけを毎回くっきり重ねる
@@ -82,12 +82,12 @@ export const seaMat = () => new T.ShaderMaterial({
    void main(){vec3 v=normalize(w-cameraPosition);float D=length(w-cameraPosition),f=1./(1.+D*.045);vec2 p=w.xz;
     vec3 n1=texture2D(w3,p*.075+vec2(t*.008,t*.013),1.2).xyz,n2=texture2D(w3,p.yx*.19+vec2(-t*.017,t*.009),1.).xyz,n3=texture2D(w3,p*.55+vec2(t*.03,-t*.022),.6).xyz;
     vec2 g2=((n1.xy-.5)*.5+(n2.xy-.5)*.26+(n3.xy-.5)*.1)*f;float q=length(p),rp=sin(q*9.-t*2.4)*exp(-q*.55)*smoothstep(.85,1.25,q)*pl;g2+=p/max(q,.01)*rp*.07;vec3 n=normalize(vec3(-g2.x*.62,1.,-g2.y*.62));
-    vec3 r=reflect(v,n);r.y=abs(r.y)+.015;r=normalize(r);vec3 s=texture2D(m,vec2(atan(r.x,-r.z)/6.28318+.5,asin(r.y)/3.14159+.5)).rgb;s=min(s,vec3(1.));s*=.82;float fr=.05+.95*pow(1.-max(dot(-v,n),0.),5.);
+    vec3 r=reflect(v,n);r.y=abs(r.y)+.015;r=normalize(r);vec3 s=texture2D(m,vec2(atan(r.x,-r.z)/6.28318+.5,asin(r.y)/3.14159+.5)).rgb;s=min(s,vec3(1.));s*=.86-.2*smoothstep(.55,.95,dot(hz,vec3(.3,.59,.11)));float fr=.05+.95*pow(1.-max(dot(-v,n),0.),5.);
     float h=n1.z*.5+n2.z*.35+n3.z*.15;vec3 dp=c*(.35+.85*h)+hz*.05*smoothstep(.45,.8,h);vec3 o=mix(dp,s,clamp(.1+fr*.8,0.,.86));
     if(pl>.5){vec3 P=w+r*(.1/r.y);float dk=smoothstep(.86,.7,length(P.xz));o=mix(o,c*.55+vec3(.12,.1,.3),dk*.75);}
     vec4 k=mr(w+vec3(0.,.3,0.),((n1.xy-.5)*.4+(n2.xy-.5)*.3)*f*vec2(.05,.09));o=mix(o,mix(k.rgb/max(k.a,.01),s,.14)*.9,k.a*clamp(.28+fr,0.,.8));
-    float gl=mix(.12,1.,smoothstep(4.,16.,D))*pow(max(dot(r,L),0.),340.)*2.2+pow(max(dot(r,L),0.),40.)*.14*smoothstep(4.,16.,D);o+=mix(hz,vec3(1.),.6)*gl*bk;o+=g*(pow(max(n3.z*n2.z*1.75,0.),12.)*.35*f+max(rp,0.)*.1);
-    float fg=1.-exp(-max(D-9.,0.)*.055);o=mix(o,s*.45+hz*.5,fg*.6);gl_FragColor=vec4(o,1.);}` });
+    float gl=mix(.12,1.,smoothstep(4.,16.,D))*pow(max(dot(r,L),0.),340.)*2.2+pow(max(dot(r,L),0.),40.)*.14*smoothstep(4.,16.,D);float br=dot(hz,vec3(.3,.59,.11));o+=mix(hz,vec3(1.),.6)*gl*bk*(1.15-br*.85);o+=g*(pow(max(n3.z*n2.z*1.75,0.),12.)*.35*f+max(rp,0.)*.1);
+    float fg=1.-exp(-max(D-9.,0.)*.055);o=mix(o,s*.45+hz*.5,fg*.6*(1.25-br*.6));gl_FragColor=vec4(o,1.);}` });
 
 // ── 台座：磨いた石に金の象眼。キャラの影と映り込みを受ける ─────────────────
 export const floorMat = (map) => new T.ShaderMaterial({

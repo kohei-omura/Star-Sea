@@ -13,9 +13,9 @@ const hour = () => new Date().getHours();
 const ENV = {
   night:   { top: '#0b1040', mid: '#2b2a7e', hor: '#8f6ad0', n1: '#5a3fd0', n2: '#d66fc4', star: 1, sea: '#151c5c', p: 'mote', pc: '#ffe9a8', prop: 'crystal', c1: '#8e7bff', c2: '#ffd9ff', body: 'moon', rim: '#c6bcff', shade: '#8f86d0' },
   dawn:    { top: '#2a3a8c', mid: '#8a6cc8', hor: '#ffb48a', n1: '#ff8fb0', n2: '#ffd59a', star: .5, sea: '#4a4a96', p: 'mote', pc: '#fff0c8', prop: 'crystal', c1: '#ff9fc0', c2: '#ffe6c0', body: 'moon', rim: '#ffd9c0', shade: '#a98cc8' },
-  day:     { top: '#2f7fe0', mid: '#6fbef8', hor: '#c4e8fb', n1: '#ffffff', n2: '#d8f0ff', star: .12, sea: '#2f86d0', p: 'mote', pc: '#ffffff', prop: 'crystal', c1: '#8fdcff', c2: '#ffffff', body: 'ring', rim: '#d6e4ff', shade: '#9aa4dc' },
+  day:     { top: '#2f7fe0', mid: '#5fb2f4', hor: '#b2dcf6', n1: '#ffffff', n2: '#d8f0ff', star: .12, sea: '#2f86d0', p: 'mote', pc: '#ffffff', prop: 'crystal', c1: '#8fdcff', c2: '#ffffff', body: 'ring', rim: '#d6e4ff', shade: '#9aa4dc' },
   dusk:    { top: '#241a5e', mid: '#a0487e', hor: '#ff9a5c', n1: '#ff6f7d', n2: '#ffc56a', star: .6, sea: '#3a2468', p: 'mote', pc: '#ffd9a0', prop: 'crystal', c1: '#ff8f7a', c2: '#ffe0a0', body: 'moon', rim: '#ffc9a0', shade: '#9a78b8' },
-  wind:    { top: '#1e6fa8', mid: '#5fc4c0', hor: '#cdeecb', n1: '#ffffff', n2: '#c4f4dc', star: .1, sea: '#2a8f94', p: 'petal', pc: '#ffd0e4', prop: 'island', c1: '#6fd68a', c2: '#a98a72', body: 'ring', rim: '#f6ffd8', shade: '#8fa6c4' },
+  wind:    { top: '#1e6fa8', mid: '#4fb4c4', hor: '#b4e2cc', n1: '#ffffff', n2: '#c4f4dc', star: .1, sea: '#2a8f94', p: 'petal', pc: '#ffd0e4', prop: 'island', c1: '#6fd68a', c2: '#a98a72', body: 'ring', rim: '#f6ffd8', shade: '#8fa6c4' },
   fire:    { top: '#1e0a26', mid: '#7a1c30', hor: '#ff8a3a', n1: '#ff4a2a', n2: '#ffb04a', star: .3, sea: '#5a1420', p: 'ember', pc: '#ffb05a', prop: 'rock', c1: '#4a2638', c2: '#ff6a2a', body: 'moon', rim: '#ffb27a', shade: '#a06a98' },
   water:   { top: '#062458', mid: '#1470b0', hor: '#7af0e8', n1: '#2ab8e0', n2: '#8affea', star: .25, sea: '#0a4a88', p: 'bubble', pc: '#c8fbff', prop: 'pillar', c1: '#d6f2ff', c2: '#4ac0e8', body: 'ring', rim: '#a8f6ff', shade: '#7f9ad4' },
   thunder: { top: '#17123a', mid: '#4a3a80', hor: '#ffd25a', n1: '#8a6ae8', n2: '#ffd86a', star: .5, sea: '#2c2458', p: 'spark', pc: '#fff08a', prop: 'gear', c1: '#8a7a98', c2: '#ffcf4a', body: 'moon', rim: '#ffe6a0', shade: '#8f80c0' },
@@ -139,7 +139,7 @@ export const setFine = (v) => setQuality(v ? 'high' : 'low');
 // 90枚ごとの平均で判断。下げても速くならないなら、端末側の上限（省電力の30fpsなど）とみなして元に戻す
 function judge(ms) {
   if (mode !== 'auto') { if (mode === 'high' && ms > 60 && tier > 2) applyTier(tier - 1); return; }
-  if (before) { if (ms > before * .93 && !cap) { cap = ms; before = 0; applyTier(tier + 1); return; } before = 0; try { localStorage.setItem(KEY, JSON.stringify({ n: tier })); } catch { } }
+  if (before) { if (ms > before * .93 && !cap && ms > 30 && ms < 40) { cap = ms; before = 0; applyTier(tier + 1); return; } before = 0; try { localStorage.setItem(KEY, JSON.stringify({ n: tier })); } catch { } }
   const goal = cap ? Math.max(cap * 1.12, 21) : 21; if (ms > goal && tier > 0) { before = ms; good = 0; applyTier(tier - 1); } else if (ms < 17.2 && ++good > 12 && tier < 3) { good = 0; applyTier(tier + 1); }
 }
 // 技のとき、敵の手前に仲間が飛び込んで一撃を放つ。体は戦闘の始めに作っておき、使い回す
