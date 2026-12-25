@@ -1,0 +1,13 @@
+{
+  "name": "ASTRAL ORDER：星海のオラクル",
+  "short_name": "ASTRAL ORDER",
+  "description": "星をつないで仲間と戦う、パズルRPG。広告も課金もなく、オフラインで遊べます。",
+  "lang": "ja", "start_url": "./index.html", "scope": "./", "id": "./",
+  "display": "standalone", "orientation": "portrait",
+  "background_color": "#0b0d2c", "theme_color": "#0b0d2c", "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

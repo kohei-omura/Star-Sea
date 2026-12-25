@@ -1,0 +1,21 @@
+// 通しプレイの自動確認。先に npm start でサーバーを立て、node tests/e2e.mjs [URL]
+// 初回起動 → 名前 → チュートリアル → 召喚 → ホーム → 全画面 → オフライン再起動 まで。約1分
+import { createRequire } from 'node:module';
+let pw; try { pw = await import('playwright'); } catch { pw = createRequire('/opt/node22/lib/node_modules/')('playwright'); }
+const { chromium } = pw.default || pw, URL_ = process.argv[2] || 'http://localhost:8080/index.html', errs = [], log = (s) => console.log('✓', s);
+const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] }), ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await ctx.newPage();
+p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('response', r => { if (r.status() > 399) errs.push(r.status() + ' ' + r.url()); });
+const on = (s) => p.evaluate(s => !!document.querySelector(s), s), act = (a, x = '') => p.evaluate(([a, x]) => document.querySelector(`[data-a="${a}"]${x}`).click(), [a, x]), closeAll = () => p.evaluate(() => document.querySelectorAll('.veil').forEach(v => v.fin?.(null)));
+try {
+  await p.goto(URL_); await p.waitForSelector('body.ready'); await p.click('#title'); await p.waitForSelector('#adv.on'); await p.click('.skip'); await p.fill('#nm', 'テスト'); await p.click('.sheet .gold'); await p.waitForSelector('#adv.on'); await p.click('.skip'); await p.waitForSelector('#battle.on'); log('導入と名前');
+  const end = Date.now() + 60000; while (!(await on('.res'))) {      // 本当に指でなぞって戦う
+    if (Date.now() > end) throw Error('チュートリアルが終わらない'); const path = await p.evaluate(async () => { const C = (await import(new URL('js/battleui.js', document.baseURI))).current(), P = await import(new URL('js/puzzle.js', document.baseURI)); if (!C || C.busy || C.over) return null; const r = document.querySelector('#board').getBoundingClientRect(); return P.solve(C.bt.board, C.bt.autoWeight(), { depth: 9, width: 10 }).map(i => [r.left + (i % 6 + .5) * r.width / 6, r.top + (Math.floor(i / 6) + .5) * r.height / 5]); });
+    if (path?.length > 1) { await p.mouse.move(...path[0]); await p.mouse.down(); for (const q of path.slice(1)) await p.mouse.move(...q, { steps: 3 }); await p.mouse.up(); } await p.waitForTimeout(250);
+  } log('チュートリアル勝利'); await act('bres'); await p.waitForSelector('#adv.on'); await p.click('.skip'); await p.waitForSelector('#summon.on'); await p.waitForTimeout(400); await act('sskip');
+  for (let i = 0; i < 30 && !(await on('#summon.sum')); i++) { await p.mouse.click(195, 420); await p.waitForTimeout(400); } await act('sumok'); await p.waitForSelector('.v-home'); await p.waitForTimeout(1500); await closeAll(); log('召喚とホーム');
+  const g = await p.evaluate(() => { const { S } = window.__astral; return { five: Object.keys(S.own).some(i => i <= 3 || i >= 20), step: S.step, name: S.name, n: Object.keys(S.own).length }; }); if (g.step !== 3 || g.name !== 'テスト' || g.n < 4 || !g.five) throw Error('保存内容がおかしい ' + JSON.stringify(g));
+  for (const v of ['quest', 'team', 'gacha', 'menu', 'home']) { await act('tab', `[data-v="${v}"]`); await p.waitForSelector('.v-' + v); await p.waitForTimeout(250); const w = await p.evaluate(() => document.querySelector('#view').scrollWidth - document.querySelector('#view').clientWidth); if (w > 1) throw Error(v + ' が横にはみ出している ' + w); } log('5つの画面');
+  await act('tab', '[data-v="menu"]'); for (const a of ['missions', 'fortune', 'logincal', 'storys', 'settings', 'backup', 'help', 'about']) { await p.evaluate(a => document.querySelector(`#view [data-a="${a}"]`).click(), a); await p.waitForSelector('.veil.in'); await closeAll(); await p.waitForTimeout(300); } log('メニューの全項目');
+  await p.waitForTimeout(500); await p.evaluate(() => navigator.serviceWorker?.ready); await ctx.setOffline(true); await p.reload(); await p.waitForSelector('body.ready'); await p.click('#title'); await p.waitForSelector('.v-home'); if (await p.evaluate(() => window.__astral.S.name) !== 'テスト') throw Error('続きから始まらない'); log('オフラインで続きから');
+} catch (e) { errs.push(e.message); await p.screenshot({ path: process.env.SHOT || 'e2e-ng.png' }); }
+await b.close(); if (errs.length) { console.error('✗', errs.join('\n')); process.exit(1); } console.log('すべて成功');
