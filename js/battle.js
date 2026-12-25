@@ -18,7 +18,7 @@ export class Battle {
     const n = combos.length; this.maxCombo = Math.max(this.maxCombo, n); this.totalCombo += n; const cm = 1 + .22 * Math.max(0, n - 1), by = {}; let heart = 0;
     combos.forEach(k => { const v = 1 + .22 * (k.n - 3); if (k.t === P.HEART) heart += v; else if (k.t < 6) by[ATTRS[k.t]] = (by[ATTRS[k.t]] || 0) + v; });
     let lk = 1; const fv = this.fever > 0 ? 1.5 : 1, hits = [], wall = this.en.gim.barrier && n < this.en.gim.barrier;
-    this.team.forEach((m, i) => { if (!by[m.ch.at]) return; lk = 1; for (const l of this.ls) { if (l.t === 'attr' && l.at.includes(m.ch.at)) lk *= l.atk; if (l.t === 'combo' && n >= l.n) lk *= l.atk; if (l.t === 'heart' && heart) lk *= l.atk; if (l.t === 'all') lk *= l.atk; }
+    this.team.forEach((m, i) => { if (!by[m.ch.at]) return; lk = 1; for (const l of this.ls) { if (l.t === 'attr' && l.at.includes(m.ch.at)) lk *= l.atk; if (l.t === 'combo' && n >= l.c) lk *= l.atk; if (l.t === 'heart' && heart) lk *= l.atk; if (l.t === 'all') lk *= l.atk; }
       const af = affinity(m.ch.at, this.en.at), d = m.s.atk * by[m.ch.at] * cm * lk * af * fv * (this.buf.atk[1] > 0 ? this.buf.atk[0] : 1) * (wall ? .1 : 1); hits.push({ i, at: m.ch.at, dmg: Math.max(1, Math.round(d)), af }); });
     const heal = heart ? Math.round(this.rcv * heart * (1 + .08 * (n - 1))) : 0, before = this.hp; this.hp = Math.min(this.maxHp, this.hp + heal);
     this.team.forEach(m => { m.chg = Math.min(m.need, m.chg + 1 + (by[m.ch.at] ? 1 : 0)); }); const total = hits.reduce((a, h) => a + h.dmg, 0); this.en.hp = Math.max(0, this.en.hp - total); this.dmgDone += total;
