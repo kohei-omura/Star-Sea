@@ -1,5 +1,5 @@
 // オフラインでも遊べるようにする。ファイルを変えたら VER を上げる
-const VER = 'astral-3.0.0';
+const VER = 'astral-3.0.1';
 const FILES = ['./', 'index.html', 'privacy.html', 'manifest.webmanifest', 'css/style.css',
   ...['vendor/three', 'adv', 'audio', 'battle', 'battleui', 'board', 'data', 'icons', 'main', 'march', 'models', 'puzzle', 'screens', 'stage', 'state', 'story', 'train', 'ui'].map(f => `js/${f}.js`),
   ...['zenmaru-500', 'zenmaru-900', 'shippori-800'].map(f => `fonts/${f}.woff2`), 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
