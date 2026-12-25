@@ -1,0 +1,6 @@
+<!DOCTYPE html><meta charset="utf-8"><title>背景確認</title><body style="margin:0;background:#000"><canvas id="c" style="position:fixed;inset:0;width:100vw;height:100vh"></canvas><script type="module">
+// 開発用：?env=night&id=0 または &e=dragon:fire:1
+import * as S from '../js/stage.js';const q=new URLSearchParams(location.search);S.init(document.getElementById('c'));S.setEnv(q.get('env')||'night');
+if(q.get('e')){const[k,a,b]=q.get('e').split(':');S.showEnemy(k,a,!!b);S.setView({y:.3,h:.3},true);}else{S.showChar(+(q.get('id')||0));S.setView({y:.5,h:.52},true);}
+for(let i=0;i<60;i++)S.step(.03);if(q.get('fx')){S.revealFx(5);for(let i=0;i<8;i++)S.step(.04);}S.step(.001);window.S=S;window.done=1;
+</script>
