@@ -25,8 +25,16 @@ export function migrate(o) {
 export function load() { let raw = null; try { raw = localStorage.getItem(KEY); } catch { } let o = null; if (raw) try { o = JSON.parse(raw); if ((o.v || 1) < 3) localStorage.setItem(KEY + '_V2', raw); } catch { try { localStorage.setItem(KEY + '_BROKEN', raw); } catch { } } Object.assign(S, migrate(o)); roll(); return !!raw; }
 let st = 0; export function save() { clearTimeout(st); st = setTimeout(flush, 120); } export function flush() { clearTimeout(st); try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch { return false; } }
 export function wipe() { clearTimeout(st); for (const k in S) delete S[k]; Object.assign(S, migrate(null)); flush(); }
+// 引き継ぎコード。ASTRAL4 は圧縮して短くしたもの（貼り付けの途中切れを減らす）。ASTRAL3 も読める
+const b64 = (b) => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
+const pipe = async (b, T) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new T('deflate-raw'))).arrayBuffer());
+export async function exportShort() { try { if (typeof CompressionStream !== 'function') throw 0; return 'ASTRAL4:' + b64(await pipe(new TextEncoder().encode(JSON.stringify(S)), CompressionStream)); } catch { return exportCode(); } }
+// 貼り付けで混ざりやすいもの（前後の文章・全角・改行・空白）を取り除き、どこが悪いかを返す
+export function readCode(c) { c = String(c || '').normalize('NFKC'); const m = c.match(/ASTRAL([34]):([A-Za-z0-9+/=_\-\s]+)/); if (!m) return { why: c.trim() ? 'head' : 'empty' }; let d = m[2].replace(/[^A-Za-z0-9+/_-]/g, '').replace(/-/g, '+').replace(/_/g, '/'); d += '='.repeat((4 - d.length % 4) % 4); try { return { k: +m[1], b: Uint8Array.from(atob(d), x => x.charCodeAt(0)) }; } catch { return { why: 'cut' }; } }
+const apply = (o) => { if (!o || typeof o !== 'object' || !o.own) return 'bad'; if (o.v !== VER) return 'ver'; const m = migrate(o); for (const k in S) delete S[k]; Object.assign(S, m); flush(); return ''; };
+export async function importAny(c) { const r = readCode(c); if (r.why) return r.why; let t; try { t = new TextDecoder().decode(r.k === 4 ? await pipe(r.b, DecompressionStream) : r.b); } catch { return typeof DecompressionStream !== 'function' ? 'old' : 'cut'; } let o; try { o = JSON.parse(t); } catch { return 'cut'; } return apply(o); }
 export const exportCode = () => { const b = new TextEncoder().encode(JSON.stringify(S)); let s = ''; b.forEach(x => { s += String.fromCharCode(x); }); return 'ASTRAL3:' + btoa(s); };
-export function importCode(c) { c = c.trim(); if (!c.startsWith('ASTRAL3:')) return false; try { const b = Uint8Array.from(atob(c.slice(8)), x => x.charCodeAt(0)), o = JSON.parse(new TextDecoder().decode(b)); if (!o || o.v !== VER || !o.own) return false; const m = migrate(o); for (const k in S) delete S[k]; Object.assign(S, m); flush(); return true; } catch { return false; } }
+export function importCode(c) { const r = readCode(c); if (r.why || r.k !== 3) return false; try { return apply(JSON.parse(new TextDecoder().decode(r.b))) === ''; } catch { return false; } }
 
 export function roll() { const d = today(); if (S.day.d !== d) { S.day = { d, c: {}, got: {}, dun: 0 }; count('login'); return true; } return false; }
 export function count(k, n = 1) { if (S.day.d) S.day.c[k] = (S.day.c[k] || 0) + n; }

@@ -18,3 +18,8 @@ test('期間限定：期間中だけ開催し、限定キャラは専用の召�
 test('全キャラに声・声の表記・絵がそろっている', async () => {
   const { CV } = await import('../js/cv.js'), fs = await import('node:fs'), ix = JSON.parse(fs.readFileSync(new URL('../assets/v/index.json', import.meta.url))); for (const c of CHARS) { assert.ok(CV[c.id]?.cv && CV[c.id].in && CV[c.id].sk && CV[c.id].win && CV[c.id].at, c.name); assert.equal(ix[c.id]?.length, 8, c.name); for (const f of [`v/${c.id}.mp3`, `p/${c.id}-bust.webp`, `p/${c.id}-icon.webp`, `p/${c.id}-joy.webp`, `p/${c.id}-run.webp`]) assert.ok(fs.existsSync(new URL('../assets/' + f, import.meta.url)), f); if (c.av) for (const n of ['body' + c.av.body, 'face' + c.av.face, ...c.av.hair.map(h => 'hair' + h)]) assert.ok(fs.existsSync(new URL(`../assets/m/${n}.bin`, import.meta.url)), n); }
 });
+test('引き継ぎコード：短いコード・貼り付けの乱れ・途中切れ', async () => {
+  for (let i = 0; i < 40; i++) S.own[i] = { lv: 50, lb: 3, tr: 5, bond: 9, bx: 0 }; S.name = 'テスト'; S.gem = 2468; const old = st.exportCode(), c = await st.exportShort(); assert.ok(c.startsWith('ASTRAL4:') && c.length < old.length / 2, String(c.length));
+  for (const x of [c, old, 'コード: ' + c + ' です', c.replace(':', '：'), c.replace(/(.{50})/g, '$1\n'), c.replace(/(.{40})/g, '$1 '), old.replace(/(.{60})/g, '$1\r\n')]) { S.gem = 1; assert.equal(await st.importAny(x), '', x.slice(0, 30)); assert.equal(S.gem, 2468); }
+  S.gem = 7; assert.equal(await st.importAny(c.slice(0, c.length - 30)), 'cut'); assert.equal(await st.importAny(old.slice(0, old.length - 30)), 'cut'); assert.equal(await st.importAny('hello'), 'head'); assert.equal(await st.importAny(''), 'empty'); assert.equal(S.gem, 7);
+});
