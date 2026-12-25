@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>立ち絵の書き出し</title><body><canvas id="c" style="width:64px;height:64px"></canvas><script type="module">
+// 開発用：キャラの立ち絵と走りのコマをゲームと同じ絵作りで書き出す（tools/portraits.mjs から使う）
+import * as st from '../js/stage.js';
+st.init(document.getElementById('c')); st.setFine(true);
+const webp = (c, w, h, q) => { const d = document.createElement('canvas'); d.width = w; d.height = h; const x = d.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, w, h); return d.toDataURL('image/webp', q); };
+window.make = async (id) => { await st.preload([id]); const o = {}; o.bust = webp(st.snap(id, 'bust', 2), 320, 400, .86); o.icon = webp(st.snap(id, 'icon', 2), 160, 160, .84); o.joy = webp(st.snap(id, 'happy', 2), 320, 400, .84); const f = st.drawRun(id), r = document.createElement('canvas'); r.width = 1440; r.height = 160; f.forEach((c, i) => r.getContext('2d').drawImage(c, i * 160, 0, 160, 160)); o.run = r.toDataURL('image/webp', .8); return o; };
+window.ready = 1;
+</script>
