@@ -37,6 +37,7 @@
 | `js/toon.js` | アニメ調の質感（段階影・顔の影・天使の輪・輪郭線） |
 | `js/motion.js` | 揺れもの・足の接地・動きのつなぎ・武器の軌跡 |
 | `js/cv.js` `js/audio.js` | 声のセリフと表記、BGM・効果音・声の再生 |
+| `js/world.js` | 空と雲・月・海・台座・映り込みの材質 |
 | `js/post.js` | 画面の仕上げ（ブルーム・ACES・放射ブラー） |
 | `js/march.js` `js/train.js` | 進軍と育成 |
 | `js/screens.js` `js/main.js` | ホームなどの画面と起動 |
