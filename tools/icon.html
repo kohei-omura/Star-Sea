@@ -1,0 +1,16 @@
+<!DOCTYPE html><meta charset="utf-8"><title>アイコン書き出し</title><canvas id="s" style="width:390px;height:500px"></canvas><canvas id="c" width="1024" height="1024"></canvas>
+<script type="module">
+// アプリアイコンを描く。?id= で仲間を選べる
+import * as stage from '../js/stage.js';
+const q = new URLSearchParams(location.search); stage.init(document.querySelector('#s')); const x = document.querySelector('#c').getContext('2d'), S = 1024;
+const im = new Image(); im.onload = () => {
+  let g = x.createLinearGradient(0, 0, 0, S); g.addColorStop(0, '#2a1f8f'); g.addColorStop(.5, '#7a4fe0'); g.addColorStop(.82, '#ff9ccf'); g.addColorStop(1, '#ffe2a8'); x.fillStyle = g; x.fillRect(0, 0, S, S);
+  g = x.createRadialGradient(512, 430, 60, 512, 430, 520); g.addColorStop(0, '#fff8dc'); g.addColorStop(.62, '#ffe9a8'); g.addColorStop(.72, 'rgba(255,214,140,.55)'); g.addColorStop(1, 'rgba(255,190,220,0)'); x.fillStyle = g; x.fillRect(0, 0, S, S);
+  const star = (X, Y, r, c) => { x.fillStyle = c; x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, k = i % 2 ? r * .2 : r; x.lineTo(X + Math.cos(a) * k, Y + Math.sin(a) * k); } x.fill(); };
+  [[120, 170, 74], [905, 130, 56], [70, 470, 36], [958, 420, 42], [250, 66, 30], [760, 60, 26]].forEach(a => star(...a, '#fff'));
+  x.strokeStyle = 'rgba(255,236,170,.95)'; x.lineWidth = 16; x.beginPath(); x.ellipse(512, 800, 600, 150, -.2, Math.PI, Math.PI * 2); x.stroke();
+  const w = 1180, h = w * im.height / im.width; x.shadowColor = 'rgba(40,16,110,.6)'; x.shadowBlur = 46; x.drawImage(im, 512 - w / 2, +(q.get('y') || -20), w, h); x.shadowBlur = 0;
+  x.lineWidth = 34; g = x.createLinearGradient(0, 0, S, S); g.addColorStop(0, '#fff3c0'); g.addColorStop(1, '#ffb0dc'); x.strokeStyle = g; x.beginPath(); x.ellipse(512, 800, 600, 150, -.2, 0, Math.PI); x.stroke(); star(842, 868, 130, '#fff'); star(842, 868, 80, '#ffe48a');
+  window.done = 1;
+}; im.src = stage.portrait(+(q.get('id') || 20), q.get('k') || 'poster', 3);
+</script>
