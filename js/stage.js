@@ -15,7 +15,7 @@ const ENV = {
   water:   { top: '#062458', mid: '#1470b0', hor: '#7af0e8', n1: '#2ab8e0', n2: '#8affea', star: .25, sea: '#0a4a88', p: 'bubble', pc: '#c8fbff', prop: 'pillar', c1: '#d6f2ff', c2: '#4ac0e8', body: 'ring', rim: '#a8f6ff', shade: '#7f9ad4' },
   thunder: { top: '#17123a', mid: '#4a3a80', hor: '#ffd25a', n1: '#8a6ae8', n2: '#ffd86a', star: .5, sea: '#2c2458', p: 'spark', pc: '#fff08a', prop: 'gear', c1: '#8a7a98', c2: '#ffcf4a', body: 'moon', rim: '#ffe6a0', shade: '#8f80c0' },
   dark:    { top: '#07051c', mid: '#2a1458', hor: '#8a3fb0', n1: '#6a2ad0', n2: '#d04a9a', star: 1, sea: '#160a38', p: 'mote', pc: '#d8a8ff', prop: 'spire', c1: '#352560', c2: '#b06aff', body: 'eclipse', rim: '#c99aff', shade: '#8470c4' },
-  light:   { top: '#4a4fb0', mid: '#c0a8f0', hor: '#fffbe0', n1: '#fff0c0', n2: '#ffd0f0', star: .7, sea: '#8a7fd0', p: 'mote', pc: '#fffbe0', prop: 'arch', c1: '#fff8ea', c2: '#ffd97a', body: 'ring', rim: '#fff6d0', shade: '#a49ad8' },
+  light:   { top: '#4a4fb0', mid: '#9d86e0', hor: '#ffd9a0', n1: '#fff0c0', n2: '#ffd0f0', star: .7, sea: '#6a5cc0', p: 'mote', pc: '#fffbe0', prop: 'arch', c1: '#fff8ea', c2: '#ffd97a', body: 'ring', rim: '#fff6d0', shade: '#a49ad8' },
   gacha:   { top: '#03041a', mid: '#141048', hor: '#4a34a8', n1: '#3a2ab8', n2: '#8a4ad8', star: 1, sea: '#0a0a34', p: 'mote', pc: '#cfe0ff', prop: 'none', c1: '#fff', c2: '#fff', body: 'none', rim: '#cfd8ff', shade: '#8f86d0' },
 };
 export const homeEnv = () => { const h = hour(); return h < 5 || h >= 19 ? 'night' : h < 9 ? 'dawn' : h < 16 ? 'day' : 'dusk'; };
