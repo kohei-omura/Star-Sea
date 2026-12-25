@@ -97,7 +97,7 @@ export function toonMat(opt = {}) {
         if(face){                                                                 // 顔：法線ではなく、しきい値マップで影の形を決める
           float th=texture2D(uSdf,vec2(.5+.5*vT.x*vF.y,.5+.5*vT.y)).r,s=smoothstep(-.045,.055,th-vF.x)*.62-.26;l=mix(l,s-sh0,smoothstep(-.05,.25,vT.z));}
         float row=face?1.:ty,lit=smoothstep(-.06,.2,l);vec3 rp=texture2D(uRamp,vec2(clamp(l*.5+.5,.004,.996),(row+.5)/4.)).rgb;
-        vec3 env=mix(vec3(1.),uShade*1.42,row>.5&&row<1.5?.3:.55);vec3 c=C*rp*mix(env,vec3(1.),lit);vec3 h=normalize(uKey+v);
+        vec3 env=mix(vec3(1.),uShade*1.42,row>.5&&row<1.5?.3:.55);vec3 c=C*rp*mix(env,vec3(1.),lit);c*=mix(vec3(1.),mix(row<.5?vec3(.885,.87,.935):vec3(.955,.92,.93),vec3(1.),smoothstep(.12,.9,l)),row<1.5?lit:0.)*(row<.5?.965:1.)*(1.+.045*n.y);vec3 h=normalize(uKey+v);
         if(ty>1.5&&ty<2.5){                                                       // 髪：毛の流れに直交して光る帯（天使の輪）
           float z=smoothstep(.04,.96,abs(fract(vT.w*1.7)*2.-1.)),z2=abs(fract(vT.w*4.3+.3)*2.-1.);vec3 t=normalize(vT.xyz+1e-5);
           float a=dot(normalize(t+n*(.1+(z-.5)*.2+(z2-.5)*.09)),h),b=dot(normalize(t-n*.16),h);a=sqrt(max(0.,1.-a*a));b=sqrt(max(0.,1.-b*b));

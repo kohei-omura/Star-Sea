@@ -23,3 +23,6 @@ test('引き継ぎコード：短いコード・貼り付けの乱れ・途中�
   for (const x of [c, old, 'コード: ' + c + ' です', c.replace(':', '：'), c.replace('ASTRAL', 'astral'), c.replace('ASTRAL4', 'Astral 4'), old.replace('ASTRAL', 'astral'), c.replace(/(.{50})/g, '$1\n'), c.replace(/(.{40})/g, '$1 '), old.replace(/(.{60})/g, '$1\r\n')]) { S.gem = 1; assert.equal(await st.importAny(x), '', x.slice(0, 30)); assert.equal(S.gem, 2468); }
   S.gem = 7; assert.equal(await st.importAny(c.slice(0, c.length - 30)), 'cut'); assert.equal(await st.importAny(old.slice(0, old.length - 30)), 'cut'); assert.equal(await st.importAny('hello'), 'head'); assert.equal(await st.importAny(''), 'empty'); assert.equal(S.gem, 7);
 });
+test('画質の設定：旧設定の引き継ぎとおかしな値', () => {
+  const q = (set) => st.migrate({ v: 3, own: {}, set }).set; assert.equal(q({ fine: false }).q, 'low'); assert.equal(q({ fine: true }).q, 'auto'); assert.equal(q({}).q, 'auto'); assert.equal(q({ q: 'high' }).q, 'high'); assert.equal(q({ q: null }).q, 'auto'); assert.ok(!('fine' in q({ fine: true })));
+});

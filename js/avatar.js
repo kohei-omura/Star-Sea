@@ -49,7 +49,13 @@ function faceMat(map, o) {
           vec3 rp=texture2D(uRamp,vec2(clamp(l*.5+.5,.004,.996),hr?.125:.375)).rgb;c*=rp*mix(mix(vec3(1.),uShade*1.42,hr?.55:.26),vec3(1.),lit);float e=1.-max(dot(n,v),0.);c+=uRim*(.35+.65*c)*smoothstep(.55,.8,e)*smoothstep(-.05,.45,dot(n,uBack))*(hr?.5:.34);}
         else if(vT<5.5)c*=.94;
         else if(vT<6.5){float sh=mix(.72,1.,shd(.0052));c=mix(c,vec3(dot(c,vec3(.33))),.35)*vec3(.97,.98,1.03)*sh;}
-        else if(vT<7.5){a=t.a;float m=max(t.r,max(t.g,t.b)),q=dot(t.rgb,vec3(.33));vec3 k=vP.x<0.?uEyeC:uEyeD;c=mix(k*vec3(.2,.17,.3),k*1.02,smoothstep(.12,.72,m));c+=(1.-k)*.55*smoothstep(.45,.95,q);c*=1.+uGlow*vec3(.8);}
+        else if(vT<7.5){a=t.a;float m=max(t.r,max(t.g,t.b)),q=dot(t.rgb,vec3(.33));vec3 k=vP.x<0.?uEyeC:uEyeD;
+          // 虹彩：上は影、下は光の溜まり。放射の筋・瞳孔・縁・小さな映り込みを重ねて奥行きを出す
+          vec2 e=(vU-vec2(vU.x<.83?.729:.9388,.129))/vec2(.046,.1);float r=length(e),an=atan(e.y,e.x),pu=length((e-vec2(0.,-.04))*vec2(2.05,1.75)),dn=smoothstep(-.75,.8,e.y);
+          vec3 k2=mix(k,k*k.grb+k*.6,.15),dk=k*vec3(.2,.17,.3)+vec3(.02,.015,.05);c=mix(dk,mix(k,k2*1.2,dn),smoothstep(-.8,.55,e.y));
+          float fi=.5+.5*sin(an*38.+sin(an*7.)*4.),f2=.5+.5*sin(an*23.+2.);c*=.86+.3*fi*f2*smoothstep(.95,.45,r)*smoothstep(.45,.8,pu)+.06*f2;
+          float ca=exp(-pow((length(e-vec2(0.,-.2))-.86)*5.2,2.))*smoothstep(.05,.75,e.y)*smoothstep(1.,.8,r);c+=(mix(k2,vec3(1.),.5)*.75)*ca*(1.+.5*uHdr);c+=k2*.35*exp(-dot(e-vec2(0.,.5),e-vec2(0.,.5))*5.);
+          c=mix(c,dk*.45,smoothstep(1.05,.82,pu));c=mix(c,dk*.8,smoothstep(.8,.97,r)*.85);c+=vec3(1.)*.8*smoothstep(.15,.09,length((e-vec2(.4,.46))*vec2(1.,1.3)));c*=mix(.62,1.,smoothstep(-1.,-.4,e.y));c*=1.+uGlow*vec3(.8);}
         else if(vT<8.5){a=t.a;c=vec3(1.)*(1.+.7*uHdr);}
         else if(vT<9.5){a=t.a;c=uLash*(.55+t.r*.7);}
         else{a=t.a*.92;c=uBrow*(.55+t.r*.55);}
@@ -140,9 +146,9 @@ const ftex = new Map(); function faceTex(n, F, av) {
 }
 
 // ── 影の下ごしらえ：光の向きから奥行きを描く ──────────────────
-let shRT = null, shS, shC; const vd = V(), up = V(0, 1, 0);
+let shRT = null, shS, shC, shN = 2048; export const setShadow = (n) => { if (n === shN) return; shN = n; shRT?.dispose(); if (shRT) { shRT = new T.WebGLRenderTarget(n, n, { depthBuffer: true, generateMipmaps: false }); toonUniforms.uShMap.value = shRT.texture; } }; const vd = V(), up = V(0, 1, 0);
 export function castShadow(R, cam, rigs) {
-  const U = toonUniforms; rigs = rigs.filter(r => r?.shadow); if (!rigs.length) { U.uShOn.value = 0; return; } if (!shRT) { shRT = new T.WebGLRenderTarget(1024, 1024, { depthBuffer: true, generateMipmaps: false }); shS = new T.Scene(); shC = new T.OrthographicCamera(-1.3, 1.3, 1.3, -1.3, .1, 7); U.uShMap.value = shRT.texture; }
+  const U = toonUniforms; rigs = rigs.filter(r => r?.shadow); if (!rigs.length) { U.uShOn.value = 0; return; } if (!shRT) { shRT = new T.WebGLRenderTarget(shN, shN, { depthBuffer: true, generateMipmaps: false }); shS = new T.Scene(); shC = new T.OrthographicCamera(-1.3, 1.3, 1.3, -1.3, .1, 7); U.uShMap.value = shRT.texture; }
   U.uShOn.value = 0; const c = V(), a = rigs[0], sc = a.root.scale.x; a.root.updateMatrixWorld(); c.set(0, a.height * .5, 0).applyMatrix4(a.root.matrixWorld); vd.copy(U.uKey.value).transformDirection(cam.matrixWorld); const w = a.height * .66 * sc; shC.left = -w; shC.right = w; shC.top = w; shC.bottom = -w; shC.updateProjectionMatrix(); shC.position.copy(c).addScaledVector(vd, 3.5); shC.up.copy(up); shC.lookAt(c); shC.updateMatrixWorld();
   for (const m of a.shadow) { const o = m.userData.of ? a.parts[m.userData.of].g : a.root; m.matrixWorld.copy(o.matrixWorld); m.matrix.copy(o.matrixWorld); if (m.parent !== shS) shS.add(m); } const old = R.getRenderTarget(), cc = R.getClearColor(C()), ca = R.getClearAlpha(); R.setClearColor('#ffffff', 1); R.setRenderTarget(shRT); R.clear(); R.render(shS, shC); R.setRenderTarget(old); R.setClearColor(cc, ca); for (const m of a.shadow) shS.remove(m);
   U.uShM.value.multiplyMatrices(shC.projectionMatrix, shC.matrixWorldInverse); U.uShOn.value = 1;
