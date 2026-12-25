@@ -18,11 +18,12 @@ const TRACKS = {
 };
 for (const k in TRACKS) { const t = TRACKS[k]; t.ch = t.ch.replace(/([A-G][#b]?)M7/g, '$1M7').split(' ').map(chord); t.mel = mel(t.mel); let p = 0; t.ml = t.mel.map(([n, l]) => { const e = [p, n, l]; p += l; return e; }); }
 
+let dead = false;
 function boot() {
-  if (ac) return true; const A = window.AudioContext || window.webkitAudioContext; if (!A) return false; try { ac = new A(); } catch { return false; }
+  if (ac || dead) return !!ac; const A = window.AudioContext || window.webkitAudioContext; if (!A) return false; try { ac = new A(); } catch { dead = true; return false; } try {
   const cp = ac.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; master = ac.createGain(); master.gain.value = .9; master.connect(cp); cp.connect(ac.destination);
   bgmG = ac.createGain(); seG = ac.createGain(); bgmG.gain.value = vol.bgm * 1.1; seG.gain.value = vol.se; bgmG.connect(master); seG.connect(master);
-  const n = ac.sampleRate * 2.2, ir = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8); } rev = ac.createConvolver(); rev.buffer = ir; const rg = ac.createGain(); rg.gain.value = .32; rev.connect(rg); rg.connect(master); return true;
+  const n = ac.sampleRate * 2.2, ir = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8); } rev = ac.createConvolver(); rev.buffer = ir; const rg = ac.createGain(); rg.gain.value = .32; rev.connect(rg); rg.connect(master); return true; } catch (e) { dead = true; ac = null; console.warn('音:', e?.message || e); return false; }
 }
 let nb = null; const noiseBuf = () => { if (!nb) { nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return nb; };
 function tone(t, f, d, o = {}) { const g = ac.createGain(), out = o.out || seG, v = o.v ?? .2, a = o.a ?? .004; let end = g; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + a); if (o.sus) { g.gain.setValueAtTime(v, t + Math.max(a, d * .7)); g.gain.linearRampToValueAtTime(.0001, t + d); } else g.gain.exponentialRampToValueAtTime(.0001, t + d); if (o.lp) { const l = ac.createBiquadFilter(); l.type = 'lowpass'; l.frequency.setValueAtTime(o.lp, t); if (o.lp2) l.frequency.exponentialRampToValueAtTime(o.lp2, t + d); g.connect(l); end = l; } end.connect(out); if (o.rv) { const r = ac.createGain(); r.gain.value = o.rv; end.connect(r); r.connect(rev); } for (const dt of o.det || [0]) { const s = ac.createOscillator(); s.type = o.w || 'sine'; s.frequency.setValueAtTime(f, t); if (o.f2) s.frequency.exponentialRampToValueAtTime(o.f2, t + d); s.detune.value = dt; s.connect(g); s.start(t); s.stop(t + d + .03); } }
@@ -41,10 +42,10 @@ function schedule() {
     cur.i++; cur.at += s8;
   }
 }
-export function bgm(name) { want = name; if (!ac || ac.state !== 'running') return; if (cur?.name === name) return; if (cur) { const g = cur.g; g.gain.setTargetAtTime(0, ac.currentTime, .25); setTimeout(() => g.disconnect(), 1600); cur = null; } if (!name || !TRACKS[name]) return; const g = ac.createGain(); g.connect(bgmG); cur = { name, t: TRACKS[name], g, i: 0, at: ac.currentTime + .12 }; clearInterval(timer); timer = setInterval(schedule, 70); schedule(); }
-export function unlock() { if (!boot()) return; if (ac.state !== 'running') ac.resume().then(() => bgm(want)).catch(() => { }); else bgm(want); }
-export function setVol(b, s) { vol.bgm = b; vol.se = s; if (ac) { bgmG.gain.setTargetAtTime(b * 1.1, ac.currentTime, .05); seG.gain.setTargetAtTime(s, ac.currentTime, .05); } }
-export function pause(p) { if (!ac) return; if (p) ac.suspend().catch(() => { }); else ac.resume().then(() => { if (cur) cur.at = Math.max(cur.at, ac.currentTime + .05); }).catch(() => { }); }
+function bgm_(name) { want = name; if (!ac || ac.state !== 'running') return; if (cur?.name === name) return; if (cur) { const g = cur.g; g.gain.setTargetAtTime(0, ac.currentTime, .25); setTimeout(() => g.disconnect(), 1600); cur = null; } if (!name || !TRACKS[name]) return; const g = ac.createGain(); g.connect(bgmG); cur = { name, t: TRACKS[name], g, i: 0, at: ac.currentTime + .12 }; clearInterval(timer); timer = setInterval(schedule, 70); schedule(); }
+function unlock_() { if (!boot()) return; if (ac.state !== 'running') Promise.resolve(ac.resume()).then(() => bgm(want)).catch(() => { }); else bgm(want); }
+function setVol_(b, s) { vol.bgm = b; vol.se = s; if (ac) { bgmG.gain.setTargetAtTime(b * 1.1, ac.currentTime, .05); seG.gain.setTargetAtTime(s, ac.currentTime, .05); } }
+function pause_(p) { if (!ac) return; if (p) ac.suspend().catch(() => { }); else Promise.resolve(ac.resume()).then(() => { if (cur) cur.at = Math.max(cur.at, ac.currentTime + .05); }).catch(() => { }); }
 
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28]; const S = {
   tap: (t) => { tone(t, 880, .08, { v: .1, f2: 1320 }); tone(t, 1760, .05, { v: .04 }); }, ok: (t) => { bell(t, 784, .12, .5); bell(t + .07, 1175, .12, .7); }, back: (t) => tone(t, 520, .12, { v: .11, f2: 330, w: 'triangle' }), ng: (t) => { tone(t, 190, .13, { v: .12, w: 'square', lp: 900 }); tone(t + .1, 160, .16, { v: .12, w: 'square', lp: 800 }); },
@@ -59,3 +60,6 @@ const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28]; const S = {
 };
 export function se(n, a) { if (!ac || ac.state !== 'running' || vol.se <= 0) return; try { S[n]?.(ac.currentTime + .001, a); } catch { } }
 export const state = () => ({ ctx: ac?.state, track: cur?.name });
+// 音で何が起きても、操作や進行は止めない（全ボタンがここを通るため）
+const safe = (f) => (...a) => { try { return f(...a); } catch (e) { console.warn('音:', e?.message || e); } };
+export const bgm = safe(bgm_), unlock = safe(unlock_), setVol = safe(setVol_), pause = safe(pause_);
