@@ -30,6 +30,9 @@
 | `js/puzzle.js` `js/battle.js` | ルール（画面なし） |
 | `js/battleui.js` `js/board.js` | バトル画面 |
 | `js/models.js` `js/stage.js` | 3Dキャラクターと背景 |
+| `js/toon.js` | アニメ調の質感（段階影・顔の影・天使の輪・輪郭線） |
+| `js/motion.js` | 揺れもの・足の接地・動きのつなぎ・武器の軌跡 |
+| `js/post.js` | 画面の仕上げ（ブルーム・ACES・放射ブラー） |
 | `js/march.js` `js/train.js` | 進軍と育成 |
 | `js/screens.js` `js/main.js` | ホームなどの画面と起動 |
 | `js/state.js` | 保存・召喚・引き継ぎ |
