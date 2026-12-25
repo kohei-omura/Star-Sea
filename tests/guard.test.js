@@ -1,0 +1,9 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+const d = {}; let full = false; globalThis.localStorage = { getItem: (k) => d[k] ?? null, setItem: (k, v) => { if (full) throw Error('空きがない'); d[k] = String(v); }, removeItem: (k) => { delete d[k]; } };
+const g = await import('../js/guard.js'), { APP_VERSION } = await import('../js/data.js'), clear = () => { full = false; for (const k in d) delete d[k]; };
+test('描画中に落ちたら、次は1段階下げて起動する', () => { clear(); g.running(3); assert.equal(g.checkCrash(), true); assert.equal(g.record().cap, 2); assert.equal(g.record().crash, 1); g.running(2); g.checkCrash(); assert.equal(g.record().cap, 1); assert.equal(g.record().crash, 2); });
+test('普通に閉じたときや、印が古いときは下げない', () => { clear(); g.running(3); g.resting(); assert.equal(g.checkCrash(), false); g.running(3); assert.equal(g.checkCrash(Date.now() + 36e5), false); assert.equal(g.record().cap, undefined); assert.equal(g.checkCrash(), false); });
+test('一番下の段階で落ちても、0より下にはならない', () => { clear(); g.running(0); g.checkCrash(); assert.equal(g.record().cap, 0); });
+test('自動で覚えた段階も上限に合わせて下げる', () => { clear(); g.saveTier(4); g.running(4); g.checkCrash(); assert.equal(g.record().n, 3); });
+test('版が変わるか、画質を選び直したら上限を外す', () => { clear(); g.running(3); g.checkCrash(); g.freeCap(); assert.equal(g.record().cap, undefined); assert.equal(g.record().crash, 1); d.ASTRAL_TIER = JSON.stringify({ v: '0.0.1', n: 2, cap: 1, crash: 4 }); const r = g.record(); assert.deepEqual([r.v, r.n, r.cap, r.crash], [APP_VERSION, 2, undefined, 0]); });
+test('壊れた記録や、保存できない端末でも止まらない', () => { clear(); for (const x of ['{', '5', 'null', '{"n":"x","cap":99,"crash":"a"}']) { d.ASTRAL_TIER = d.ASTRAL_RUN = x; assert.equal(g.checkCrash(), false); const r = g.record(); assert.equal(r.n, undefined); assert.equal(r.cap, undefined); assert.equal(r.crash, 0); } full = true; g.running(3); g.saveTier(2); g.resting(); });

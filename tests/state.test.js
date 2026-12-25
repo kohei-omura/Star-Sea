@@ -26,3 +26,4 @@ test('引き継ぎコード：短いコード・貼り付けの乱れ・途中�
 test('画質の設定：旧設定の引き継ぎとおかしな値', () => {
   const q = (set) => st.migrate({ v: 3, own: {}, set }).set; assert.equal(q({ fine: false }).q, 'low'); assert.equal(q({ fine: true }).q, 'auto'); assert.equal(q({}).q, 'auto'); assert.equal(q({ q: 'high' }).q, 'high'); assert.equal(q({ q: null }).q, 'auto'); assert.ok(!('fine' in q({ fine: true })));
 });
+test('別のタブで進んだ記録を、古いタブが上書きしない', () => { st.load(); S.gem = 100; st.flush(); d.ASTRAL_SAVE = d.ASTRAL_SAVE.replace('"gem":100', '"gem":999'); st.yieldSave(); S.gem = 1; assert.equal(st.flush(), false); assert.equal(JSON.parse(d.ASTRAL_SAVE).gem, 999); });

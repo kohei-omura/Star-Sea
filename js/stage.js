@@ -5,6 +5,7 @@ import { loadAvatar, avatarReady, castShadow, setShadow } from './avatar.js';
 import { buildChar, buildEnemy, animChar, animEnemy, act, move as moveChar, bladePos, paint, xf, lathe, sph, lock, Rig, V, mix } from './models.js';
 import { toonUniforms } from './toon.js';
 import { Trail } from './motion.js';
+import { running as mark, resting, saveTier, record, checkCrash, freeCap } from './guard.js';
 import { W as WD, initWorld, bakeSky, bakeBody, domeMat, seaMat, floorMat, skyU, mirror, dropMirror, drawSky } from './world.js';
 import { initPost, setPost, postOn, renderPost, develop, Q, resetPost } from './post.js';
 
@@ -85,14 +86,14 @@ export const quake = (v = .15, z = 0) => { if (!reduce) { shake = Math.max(shake
 // ── 公開API ──────────────────────────────
 export const isOk = () => !failed;
 export function init(canvas, o = {}) {
-  cv = canvas; try { R = new T.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' }); } catch (e) { failed = true; canvas.style.display = 'none'; return false; }
+  cv = canvas; crashed = checkCrash(); try { R = new T.WebGLRenderer({ canvas, antialias: false, stencil: false, powerPreference: 'high-performance' }); } catch (e) { failed = true; canvas.style.display = 'none'; return false; }
   R.outputColorSpace = T.LinearSRGBColorSpace; R.setClearColor('#0b0d2c', 1);  scene = new T.Scene(); cam = new T.PerspectiveCamera(30, 1, .1, 140); makeTextures(); buildWorld(); initFx(); trail = new Trail(scene); try { initPost(R); setPost(true); } catch (e) { console.warn('仕上げ処理なし', e); low = true; } setEnv('night'); applyTier(3); addEventListener('resize', resize);
   const dn = (e) => { drag = { x: e.clientX, sx: e.clientX, m: 0 }; }, mv = (e) => { if (!drag) return; const d = e.clientX - drag.x; drag.x = e.clientX; drag.m += Math.abs(d); yaw += d * .011; yawV = d * .011; }, up = (e) => { if (drag && drag.m < 8 && e.type === 'pointerup') tapCb?.(e.clientX / W, e.clientY / H); drag = null; };
   canvas.addEventListener('pointerdown', dn); addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stop(); }); canvas.addEventListener('webglcontextrestored', () => { const k = envKey; envKey = ''; setEnv(k); start(); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stop(); }); canvas.addEventListener('webglcontextrestored', () => { WD.bake(); const k = envKey; envKey = ''; setEnv(k); applyTier(tier); if (!document.hidden) start(); });   // 端末が3D用の記憶を消して戻したとき、焼いた模様から作り直す
   return true;
 }
-export function resize() { if (failed) return; const b = cv.getBoundingClientRect(); W = b.width || innerWidth; H = b.height || innerHeight; R.setPixelRatio(dpr); R.setSize(W, H, false); cam.aspect = W / H; const px = dpr * H / 844; stars.material.uniforms.px.value = px * 1.3; parts.material.uniforms.px.value = px * 1.6; PT.material.uniforms.px.value = px * 3; }
+export function resize() { if (failed) return; dpr = fit(); const b = cv.getBoundingClientRect(); W = b.width || innerWidth; H = b.height || innerHeight; R.setPixelRatio(dpr); R.setSize(W, H, false); cam.aspect = W / H; const px = dpr * H / 844; stars.material.uniforms.px.value = px * 1.3; parts.material.uniforms.px.value = px * 1.6; PT.material.uniforms.px.value = px * 3; }
 export function setReduce(v) { reduce = v; }
 export const setTime = (v) => { ts = v; };
 export function setEnv(k) {
@@ -128,18 +129,23 @@ export const hitstop = (s = .06, k = .04) => { if (!reduce) { stopT = Math.min(.
 export const kick = (f = 6, z = 0, b = 0) => { if (reduce) return; lens.v += f * 11; lens.dv += z * 11; blur = Math.max(blur, b); };
 // ── 画質：4段階。自動のときは、実際の描画の速さを見て上げ下げする ──────────────
 const TIER = [{ d: 1.5, post: false }, { d: 1.5, post: true, msaa: 2, sh: 1024 }, { d: 2, post: true, msaa: 4, sh: 1024, ray: true, mir: true }, { d: 2.5, post: true, msaa: 4, sh: 2048, ray: true, mir: true }, { d: 3, post: true, msaa: 4, sh: 2048, ray: true, mir: true }];
-const KEY = 'ASTRAL_TIER', MAXPX = 4.2e6; let mode = 'auto', tier = 3; const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
+const MAXPX = 4.2e6; let mode = 'auto', tier = 3, crashed = false, avg = 0, beat = 0;
+const fit = () => { const b = cv.getBoundingClientRect(), a = Math.max(1, (b.width || innerWidth) * (b.height || innerHeight)); return Math.min(devicePixelRatio || 1, TIER[tier].d, Math.max(1, Math.sqrt(MAXPX / a))); };
 function applyTier(n) {
-  tier = Math.max(0, Math.min(TIER.length - 1, n)); const q = TIER[tier]; if (!R) return; Q.msaa = q.msaa || 0; Q.ray = !!q.ray; WD.on = !!q.mir; if (!q.mir) dropMirror(); setShadow(q.sh || 1024); resetPost();
-  const b = cv.getBoundingClientRect(), a = Math.max(1, (b.width || innerWidth) * (b.height || innerHeight)); dpr = Math.min(devicePixelRatio || 1, q.d, Math.max(1, Math.sqrt(MAXPX / a))); try { setPost(q.post && !low); } catch { low = true; } resize();
+  tier = Math.max(0, Math.min(TIER.length - 1, record().cap ?? 4, n)); if (isRun()) mark(tier); const q = TIER[tier]; if (!R) return; Q.msaa = q.msaa || 0; Q.ray = !!q.ray; WD.on = !!q.mir; if (!q.mir) dropMirror(); setShadow(q.sh || 1024); resetPost();
+  try { setPost(q.post && !low); } catch { low = true; } resize();
 }
-export function setQuality(m) { if (m === mode && R && ready0) return; mode = m; ready0 = true; low = false; cap = 0; cnt = slow = 0; applyTier(m === 'low' ? 0 : m === 'mid' ? 2 : m === 'high' ? 4 : saved().n ?? 3); }
-let ready0 = false, cap = 0, before = 0, good = 0; export const quality = () => ({ mode, tier, dpr });
+export function setQuality(m) { if (m === mode && R && ready0) return; mode = m; if (ready0) freeCap(); ready0 = true; low = false; cap = 0; cnt = slow = 0; applyTier(m === 'low' ? 0 : m === 'mid' ? 2 : m === 'high' ? 4 : record().n ?? 3); }
+let ready0 = false, cap = 0, before = 0, good = 0; const isRun = () => running;
+// 不具合を伝えるための動作情報。個人の情報は含めない
+export function report() { const g = R?.getContext(), e = g?.getExtension('WEBGL_debug_renderer_info'), o = record(); return { mode, tier, size: failed ? '3Dなし' : `${cv.width}×${cv.height}（${dpr.toFixed(2)}倍）`, fps: avg ? Math.round(1000 / avg) : 0, gpu: g ? String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)).slice(0, 60) : 'なし', post: postOn(), crash: o.crash, cap: o.cap }; }
+export const wasCrash = () => crashed;
+export const quality = () => ({ mode, tier, dpr });
 export const setFine = (v) => setQuality(v ? 'high' : 'low');
 // 90枚ごとの平均で判断。下げても速くならないなら、端末側の上限（省電力の30fpsなど）とみなして元に戻す
 function judge(ms) {
   if (mode !== 'auto') { if (mode === 'high' && ms > 60 && tier > 2) applyTier(tier - 1); return; }
-  if (before) { if (ms > before * .93 && !cap && ms > 30 && ms < 40) { cap = ms; before = 0; applyTier(tier + 1); return; } before = 0; try { localStorage.setItem(KEY, JSON.stringify({ n: tier })); } catch { } }
+  if (before) { if (ms > before * .93 && !cap && ms > 30 && ms < 40) { cap = ms; before = 0; applyTier(tier + 1); return; } before = 0; saveTier(tier); }
   const goal = cap ? Math.max(cap * 1.12, 21) : 21; if (ms > goal && tier > 0) { before = ms; good = 0; applyTier(tier - 1); } else if (ms < 17.2 && ++good > 12 && tier < 3) { good = 0; applyTier(tier + 1); }
 }
 // 技のとき、敵の手前に仲間が飛び込んで一撃を放つ。体は戦闘の始めに作っておき、使い回す
@@ -156,12 +162,12 @@ export const enemyAttack = () => { if (model && !model.isChar) { model.st.atk = 
 export const enemyDie = () => { if (model && !model.isChar) { model.st.die = .001; hitstop(.1); kick(-4, .05); } };
 export const setCircle = (c) => { if (!failed) circle.material.color.set(c); };
 
-export function start(cb) { if (cb !== undefined) frameCb = cb; if (failed || running) return; running = true; last = 0; raf = requestAnimationFrame(loop); }
-export function stop() { running = false; cancelAnimationFrame(raf); }
+export function start(cb) { if (cb !== undefined) frameCb = cb; if (failed || running) return; running = true; mark(tier); beat = 0; last = 0; raf = requestAnimationFrame(loop); }
+export function stop() { if (running) resting(); running = false; cancelAnimationFrame(raf); }
 let slow = 0, cnt = 0, heavy = 0;
 function loop(now) {
   if (!running) return; raf = requestAnimationFrame(loop); if (!last) last = now; let dt = Math.min(.1, (now - last) / 1000); const raw = now - last; last = now;
-  heavy = raw > 70 && raw < 1500 ? heavy + 1 : 0; if (raw < 70 || heavy > 3) { slow += raw; if (++cnt >= 90 || heavy > 7) { const a = heavy > 7 ? Math.max(71, slow / cnt) : slow / cnt; cnt = slow = heavy = 0; judge(a); } } else if (raw > 1499) cnt = slow = 0;   // 読み込みなどで一瞬だけ止まった分は数えない
+  heavy = raw > 70 && raw < 1500 ? heavy + 1 : 0; if ((beat += raw) > 3e4) { beat = 0; mark(tier); } if (raw < 1500) avg = avg ? avg + (raw - avg) * .04 : raw; if (raw < 70 || heavy > 3) { slow += raw; if (++cnt >= 90 || heavy > 7) { const a = heavy > 7 ? Math.max(71, slow / cnt) : slow / cnt; cnt = slow = heavy = 0; judge(a); } } else if (raw > 1499) cnt = slow = 0;   // 読み込みなどで一瞬だけ止まった分は数えない
   step(dt * ts);
 }
 const TA = V(), TB = V();
