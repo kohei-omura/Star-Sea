@@ -42,6 +42,7 @@
 | `js/screens.js` `js/main.js` | ホームなどの画面と起動 |
 | `js/state.js` | 保存・召喚・引き継ぎ |
 | `assets/m` `assets/p` `assets/v` | 3Dの部品・書き出した立ち絵・声。変えたら `sw.js` の `ART` も上げる |
+| `tools/icon.html` | アプリアイコンの元の絵（1024px のSVG）。ここから `icons/` の各サイズを書き出す |
 | `tools/avatar.html` | キャラクターと敵の一覧確認 |
 
 ## キャラを足す手順
