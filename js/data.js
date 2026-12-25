@@ -1,5 +1,5 @@
 // ゲームデータ定義（キャラ・敵・章・報酬）。ロジックは持たない。
-export const APP_VERSION = '3.0.2';
+export const APP_VERSION = '3.1.0';
 
 export const ATTR = {
   fire:    { n: '火', col: '#ff6a5c', deep: '#8d1f2a', lite: '#ffc2a8' },

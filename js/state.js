@@ -3,7 +3,7 @@ import { ATTR, CHARS, charById, STAGES, GACHA, BANNERS, DAILIES, LV_CAP, lvCost 
 export const KEY = 'ASTRAL_SAVE', VER = 3;
 export const today = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 const START = [10, 11, 12, 16];
-export const fresh = () => ({ v: VER, name: '', gem: 1500, coin: 2000, dust: 120, pity: 0, own: {}, team: [16, 12, 10, 11], push: 16, stage: {}, tower: 0, login: { n: 0, d: '' }, day: { d: '', c: {}, got: {}, dun: 0 }, ach: {}, stat: { maxCombo: 0, march: 0, marchBest: 0, pulls: 0, bestRank: {} }, fortune: null, step: 0, free: '', seen: {}, titles: [], set: { bgm: .7, se: .8, vib: true, reduce: false, auto: false, fast: false }, t0: Date.now() });
+export const fresh = () => ({ v: VER, name: '', gem: 1500, coin: 2000, dust: 120, pity: 0, own: {}, team: [16, 12, 10, 11], push: 16, stage: {}, tower: 0, login: { n: 0, d: '' }, day: { d: '', c: {}, got: {}, dun: 0 }, ach: {}, stat: { maxCombo: 0, march: 0, marchBest: 0, pulls: 0, bestRank: {} }, fortune: null, step: 0, free: '', seen: {}, titles: [], set: { bgm: .7, se: .8, vib: true, reduce: false, fine: true, auto: false, fast: false }, t0: Date.now() });
 export const S = fresh();
 const num = (v, d = 0) => Number.isFinite(+v) ? Math.max(0, Math.floor(+v)) : d;
 
