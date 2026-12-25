@@ -1,6 +1,6 @@
 // ゲームデータ定義（キャラ・敵・章・報酬）。ロジックは持たない。
 import { LOOKS } from './looks.js';
-export const APP_VERSION = '4.0.1';
+export const APP_VERSION = '4.0.2';
 
 export const ATTR = {
   fire:    { n: '火', col: '#ff6a5c', deep: '#8d1f2a', lite: '#ffc2a8' },
