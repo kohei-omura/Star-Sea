@@ -6,6 +6,19 @@ const { chromium } = pw.default || pw, URL_ = process.argv[2] || 'http://localho
 const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] }), ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await ctx.newPage();
 p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('response', r => { if (r.status() > 399) errs.push(r.status() + ' ' + r.url()); });
 const on = (s) => p.evaluate(s => !!document.querySelector(s), s), act = (a, x = '') => p.evaluate(([a, x]) => document.querySelector(`[data-a="${a}"]${x}`).click(), [a, x]), closeAll = () => p.evaluate(() => document.querySelectorAll('.veil').forEach(v => v.fin?.(null)));
+// 別の端末を想定した確認は、本編と並べて進める
+const old = async () => {
+  const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' }), q = await c2.newPage();      // 音が使えない端末でも、続きから操作できること
+  await q.addInitScript(o => { localStorage.setItem('ASTRAL_SAVE', o); window.AudioContext = window.webkitAudioContext = class { constructor() { this.sampleRate = 48000; this.state = 'suspended'; } createDynamicsCompressor() { throw Error('音なし'); } }; }, JSON.stringify({ v: 2, stones: 60, owned: { 3: 2 }, push: 3, pClear: 4 }));
+  await q.goto(URL_); await q.waitForSelector('body.ready'); await q.tap('#title'); for (let i = 0; i < 2; i++) { await q.locator('.veil.in:not(.out) .btn.gold').last().tap({ timeout: 8000 }); await q.waitForTimeout(700); } await q.locator('.cta').tap({ timeout: 5000 }); await q.waitForSelector('.prep .btn.gold', { timeout: 5000 }); await c2.close(); log('旧データ・音なしの端末でも操作できる');
+};
+const hid = async () => {
+  await Promise.all([['talk', 0], ['battle', 1]].map(async ([id, step]) => {      // 広告ブロックなどに画面を隠されても、止まらないこと
+    const c3 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' }), h = await c3.newPage(); await h.addInitScript(([id, step]) => { localStorage.setItem('ASTRAL_SAVE', JSON.stringify({ v: 3, step })); addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', `<style>#${id}{display:none!important}</style>`)); }, [id, step]);
+    await h.goto(URL_); await h.waitForSelector('body.ready'); await h.tap('#title'); await h.waitForSelector('.veil.in h2', { timeout: 15000 }); await c3.close();
+  })); log('画面を隠されても止まらない');
+};
+const side = Promise.all([old, hid].map(f => f().catch(e => { errs.push(e.message); })));
 try {
   await p.goto(URL_); await p.waitForSelector('body.ready'); await p.click('#title'); await p.waitForSelector('#talk.on'); await p.click('.skip'); await p.fill('#nm', 'テスト'); await p.click('.sheet .gold'); await p.waitForSelector('#talk.on'); await p.click('.skip'); await p.waitForSelector('#battle.on'); log('導入と名前');
   const end = Date.now() + 60000; while (!(await on('.res'))) {      // 本当に指でなぞって戦う
@@ -16,13 +29,6 @@ try {
   const g = await p.evaluate(() => { const { S } = window.__astral; return { five: Object.keys(S.own).some(i => i <= 3 || i >= 20), step: S.step, name: S.name, n: Object.keys(S.own).length }; }); if (g.step !== 3 || g.name !== 'テスト' || g.n < 4 || !g.five) throw Error('保存内容がおかしい ' + JSON.stringify(g));
   for (const v of ['quest', 'team', 'gacha', 'menu', 'home']) { await act('tab', `[data-v="${v}"]`); await p.waitForSelector('.v-' + v); await p.waitForTimeout(250); const w = await p.evaluate(() => document.querySelector('#view').scrollWidth - document.querySelector('#view').clientWidth); if (w > 1) throw Error(v + ' が横にはみ出している ' + w); } log('5つの画面');
   await act('tab', '[data-v="menu"]'); for (const a of ['missions', 'fortune', 'logincal', 'storys', 'settings', 'backup', 'help', 'about']) { await p.evaluate(a => document.querySelector(`#view [data-a="${a}"]`).click(), a); await p.waitForSelector('.veil.in'); await closeAll(); await p.waitForTimeout(300); } log('メニューの全項目');
-  const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' }), q = await c2.newPage();      // 音が使えない端末でも、続きから操作できること
-  await q.addInitScript(o => { localStorage.setItem('ASTRAL_SAVE', o); window.AudioContext = window.webkitAudioContext = class { constructor() { this.sampleRate = 48000; this.state = 'suspended'; } createDynamicsCompressor() { throw Error('音なし'); } }; }, JSON.stringify({ v: 2, stones: 60, owned: { 3: 2 }, push: 3, pClear: 4 }));
-  await q.goto(URL_); await q.waitForSelector('body.ready'); await q.tap('#title'); for (let i = 0; i < 2; i++) { await q.locator('.veil.in:not(.out) .btn.gold').last().tap({ timeout: 8000 }); await q.waitForTimeout(700); } await q.locator('.cta').tap({ timeout: 5000 }); await q.waitForSelector('.prep .btn.gold', { timeout: 5000 }); await c2.close(); log('旧データ・音なしの端末でも操作できる');
-  for (const [id, step] of [['talk', 0], ['battle', 1]]) {      // 広告ブロックなどに画面を隠されても、止まらないこと
-    const c3 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' }), h = await c3.newPage(); await h.addInitScript(([id, step]) => { localStorage.setItem('ASTRAL_SAVE', JSON.stringify({ v: 3, step })); addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', `<style>#${id}{display:none!important}</style>`)); }, [id, step]);
-    await h.goto(URL_); await h.waitForSelector('body.ready'); await h.tap('#title'); await h.waitForSelector('.veil.in h2', { timeout: 15000 }); await c3.close();
-  } log('画面を隠されても止まらない');
   await p.waitForTimeout(500); await p.evaluate(() => navigator.serviceWorker?.ready); await ctx.setOffline(true); await p.reload(); await p.waitForSelector('body.ready'); await p.click('#title'); await p.waitForSelector('.v-home'); if (await p.evaluate(() => window.__astral.S.name) !== 'テスト') throw Error('続きから始まらない'); log('オフラインで続きから');
 } catch (e) { errs.push(e.message); await p.screenshot({ path: process.env.SHOT || 'e2e-ng.png' }); }
-await b.close(); if (errs.length) { console.error('✗', errs.join('\n')); process.exit(1); } console.log('すべて成功');
+await side; await b.close(); if (errs.length) { console.error('✗', errs.join('\n')); process.exit(1); } console.log('すべて成功');

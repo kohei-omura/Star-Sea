@@ -29,13 +29,33 @@
 | `js/data.js` `js/story.js` | 仲間・ステージ・確率・物語。調整はここ |
 | `js/puzzle.js` `js/battle.js` | ルール（画面なし） |
 | `js/battleui.js` `js/board.js` | バトル画面 |
-| `js/models.js` `js/stage.js` | 3Dキャラクターと背景 |
+| `js/avatar.js` `js/pose.js` | 高頭身キャラの組み立て・着色・表情と、姿勢・動き |
+| `js/looks.js` `js/dress.js` | キャラごとの見た目の設定と、衣装・武器・翼などの装い |
+| `js/mons.js` | 敵とマスコット |
+| `js/geo.js` `js/models.js` | 形づくりの道具と、組み立ての入口 |
+| `js/stage.js` | 背景・カメラ・演出 |
 | `js/toon.js` | アニメ調の質感（段階影・顔の影・天使の輪・輪郭線） |
 | `js/motion.js` | 揺れもの・足の接地・動きのつなぎ・武器の軌跡 |
+| `js/cv.js` `js/audio.js` | 声のセリフと表記、BGM・効果音・声の再生 |
 | `js/post.js` | 画面の仕上げ（ブルーム・ACES・放射ブラー） |
 | `js/march.js` `js/train.js` | 進軍と育成 |
 | `js/screens.js` `js/main.js` | ホームなどの画面と起動 |
 | `js/state.js` | 保存・召喚・引き継ぎ |
-| `tools/gallery.html` | キャラクターの一覧確認 |
+| `assets/m` `assets/p` `assets/v` | 3Dの部品・書き出した立ち絵・声。変えたら `sw.js` の `ART` も上げる |
+| `tools/avatar.html` | キャラクターと敵の一覧確認 |
+
+## キャラを足す手順
+
+1. `js/data.js` に性能と4つのセリフ、`js/looks.js` に見た目、`js/cv.js` に声とセリフを書く（期間限定は `lim: 1` と `LIMITED`）
+2. 声：VOICEVOX を起動し、`node tools/lines.mjs > lines.json` → `python3 tools/voice.py lines.json assets/v 番号`（`pip install lameenc numpy`）
+3. 立ち絵：`npm start` のまま `node tools/portraits.mjs http://localhost:8080 番号`
+4. `npm test` で、声・絵・表記の抜けを確認
+
+## 素材と権利表記
+
+| 素材 | 出どころ |
+|---|---|
+| 人物の体・顔・髪の土台 | VRoid プロジェクトの CC0 サンプルモデル（[OpenGameArt](https://opengameart.org/content/vroid-studio-cc0-models)）を `tools/bake.py` で分解・加工 |
+| 声 | [VOICEVOX](https://voicevox.hiroshiba.jp/)。使った声の名前は `js/cv.js` とゲーム内「ゲーム情報」に「VOICEVOX:名前」で表記。声を変えるときは、各キャラの利用規約（他キャラの声への利用可否）を確認する |
 
 使用ライブラリ：three.js（MIT）、Zen Maru Gothic・Shippori Mincho（SIL OFL 1.1）
